@@ -8,6 +8,7 @@ import { SOURCES, type Source } from '../src/sources.js'
 import { dailyRefresh, refreshSite, WAITS, weeklyRefresh } from '../src/site.js'
 import { applyGroups, buildUnits } from '../src/stages/cluster.js'
 import type { Item } from '../src/types.js'
+import { fillVectors } from '../src/vectors.js'
 import { runWeekly } from '../src/weekly.js'
 import { type Call, config, fakeClaude, MemoryStore, type Reply } from './fakes.js'
 
@@ -439,6 +440,61 @@ describe('refreshing the site after a run', () => {
 
     const quiet = await daily(new MemoryStore(), MODEL_X)
     expect(quiet.result.stats).toMatchObject({ site: 'not asked' })
+  })
+})
+
+describe('vectors for the search by meaning', () => {
+  const run = (store: MemoryStore, vectors: () => Promise<{ done: number; left: number | null }>, overrides = {}) => {
+    const claude = fakeClaude(answers())
+    const cfg = config(overrides)
+    return runDaily(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), {
+      collect: async () => collected(MODEL_X), article: async () => null, profile: async () => 'Models.', now: () => NOW, log: () => {}, refresh: async () => true, vectors,
+    })
+  }
+
+  it('asks for them after a run and records what was written', async () => {
+    const result = await run(new MemoryStore(), async () => ({ done: 2, left: 0 }), { EMBED_FUNCTION: 'embed' })
+    expect(result).toMatchObject({ status: 'ok', stats: { vectors: { done: 2, left: 0 } } })
+  })
+
+  it('does not fail the run when the function does, and does not ask when switched off', async () => {
+    const store = new MemoryStore()
+    const broken = await run(store, async () => Promise.reject(new Error('the embed function answered 500')), { EMBED_FUNCTION: 'embed' })
+    expect(broken).toMatchObject({ status: 'ok', stats: { vectors: 'failed', briefing: 'written' } })
+    expect(store.pruned).toBe(1)
+
+    let asked = 0
+    const off = await run(new MemoryStore(), async () => (asked++, { done: 0, left: 0 }))
+    expect(off.stats).toMatchObject({ vectors: 'not asked' })
+    expect(asked).toBe(0)
+  })
+
+  it('keeps asking the function until no story is left', async () => {
+    const sent: { url: string; key: string; body: unknown }[] = []
+    let left = 19
+    const filled = await fillVectors('https://example.supabase.co', 'sb_secret_x', 'embed', async (url, key, body) => {
+      sent.push({ url, key, body })
+      const done = Math.min(8, left)
+      left -= done
+      return { status: 200, json: { done, left } }
+    })
+    expect(filled).toEqual({ done: 19, left: 0 })
+    expect(sent).toHaveLength(3)
+    expect(sent[0]).toEqual({ url: 'https://example.supabase.co/functions/v1/embed', key: 'sb_secret_x', body: { fill: 8 } })
+  })
+
+  it('stops when nothing gets done, and says what the function answered when it fails', async () => {
+    let requests = 0
+    const stuck = await fillVectors('https://example.supabase.co', 'k', 'embed', async () => (requests++, { status: 200, json: { done: 0, left: 5 } }))
+    expect(stuck).toEqual({ done: 0, left: 5 })
+    expect(requests).toBe(1)
+
+    await expect(fillVectors('https://example.supabase.co', 'k', 'embed', async () => ({ status: 401, json: { error: 'unknown key' } }))).rejects.toThrow('the embed function answered 401: unknown key')
+    // A flood of stories ends after a fixed number of requests; the next run goes on.
+    let asked = 0
+    const many = await fillVectors('https://example.supabase.co', 'k', 'embed', async () => (asked++, { status: 200, json: { done: 8, left: 1000 } }))
+    expect(asked).toBe(20)
+    expect(many).toEqual({ done: 160, left: 1000 })
   })
 })
 

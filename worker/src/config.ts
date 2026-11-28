@@ -22,6 +22,8 @@ const tuning = z.object({
   USER_AGENT: z.string().default('ai-summarized/1.0 (+https://ai-summarized.lukasbossert.com/sources)'),
   // The site is asked for its pages after a run so it shows the new day. Empty switches that off.
   SITE_URL: z.string().default('https://ai-summarized.lukasbossert.com'),
+  // The edge function that gives new stories their vectors for the search by meaning. Empty switches that off.
+  EMBED_FUNCTION: z.string().default('embed'),
 })
 
 const secrets = z.object({
