@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { berlinDay, clockTime, dayAndTime, excerpt, hostOf, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, outletsOf, safeHref, sourcesOf, weekName, weekRange } from './format'
+import { berlinDay, dayAndTime, excerpt, firstSource, hostOf, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, outletsOf, safeHref, sourcesOf, weekName, weekRange } from './format'
 import { headlineWeight, levelOf, rankBy, shownAtFirst, weekTop } from './rank'
 import type { Story, StoryLink } from './types'
 
@@ -27,10 +27,8 @@ test('dates read the same whatever zone the server is in', () => {
 })
 
 test('moments are given as Central European clock times, in winter and in summer', () => {
-  assert.equal(clockTime('2026-11-23T05:58:00Z'), '06:58')
-  assert.equal(clockTime('2026-07-01T04:58:00Z'), '06:58')
-  assert.equal(clockTime('2026-11-22T23:05:00Z'), '00:05')
   assert.equal(dayAndTime('2026-11-23T05:55:10Z'), '23 Nov, 06:55')
+  assert.equal(dayAndTime('2026-07-01T04:58:00Z'), '1 Jul, 06:58')
   assert.equal(dayAndTime('2026-11-22T23:05:00Z'), '23 Nov, 00:05')
 })
 
@@ -136,6 +134,10 @@ test('a point links to the first source of each story it cites, at most three', 
   assert.deepEqual(sourcesOf([1, 2, 3, 4], stories).map((ref) => ref.label), ['Google Research', 'example.org', 'The Decoder'])
   // The same page cited through two stories is linked once.
   assert.equal(sourcesOf([1, 1], stories).length, 1)
+  // The words of a summary that name a story lead to the same place.
+  assert.equal(firstSource(stories.get(1) as Story), 'https://research.google/blog/x')
+  assert.equal(firstSource(stories.get(5) as Story), null)
+  assert.equal(firstSource(stories.get(6) as Story), null)
   assert.equal(hostOf('https://www.theverge.com/x'), 'theverge.com')
   assert.equal(hostOf('not an address'), 'not an address')
 })
