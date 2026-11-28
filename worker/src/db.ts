@@ -195,14 +195,15 @@ export class Db {
   // --- digests and reviews ---------------------------------------------------
 
   async saveDigest(day: string, briefing: Briefing, counts: { stories: number; items: number }, model: string): Promise<void> {
-    const row = { day, headline: briefing.headline, overview: briefing.overview, points: briefing.points, story_count: counts.stories, item_count: counts.items, model, updated_at: new Date().toISOString() }
+    const row = { day, headline: briefing.headline, overview: briefing.overview, summary: briefing.summary, story_count: counts.stories, item_count: counts.items, model, updated_at: new Date().toISOString() }
     must(await this.client.from('digests').upsert(row, { onConflict: 'day' }).select('day'), 'save digest')
   }
 
   // Writes the text of an existing digest again and leaves its counts as the
   // daily run stored them. False when the day has no digest.
   async updateDigestText(day: string, briefing: Briefing, model: string): Promise<boolean> {
-    const change = { headline: briefing.headline, overview: briefing.overview, points: briefing.points, model, updated_at: new Date().toISOString() }
+    // A digest written before the summary had links carries points; they go with the text they belonged to.
+    const change = { headline: briefing.headline, overview: briefing.overview, summary: briefing.summary, points: [], model, updated_at: new Date().toISOString() }
     const rows = must(await this.client.from('digests').update(change).eq('day', day).select('day'), 'rewrite digest') as unknown[]
     return rows.length > 0
   }

@@ -57,7 +57,7 @@ function answers(overrides: Partial<Record<Call['stage'], (call: Call) => Reply>
         }
       }
       case 'briefing':
-        return { headline: 'A new model family', overview: 'OpenAI released Model X.', points: [{ title: 'Model X', text: 'It is out.', stories: [1, 99] }] }
+        return { headline: 'A new model family', summary: [[{ text: 'OpenAI released ', story: null }, { text: 'Model X', story: 1 }, { text: '. Nothing else: ', story: null }, { text: 'no such story', story: 99 }, { text: '.', story: null }]] }
       case 'review':
         return { headline: 'The week', overview: 'It was a week.', themes: [{ title: 'Models', text: 'Several.', stories: [1, 2] }], watch: 'Next week.' }
     }
@@ -90,8 +90,13 @@ describe('the daily run', () => {
     expect(store.items.find((item) => item.title.includes('gadget'))).toMatchObject({ is_ai_news: false, story_id: null })
     expect(store.items.filter((item) => item.story_id !== null)).toHaveLength(4)
 
-    // The briefing points at stored stories only: number 1 is the top story, 99 does not exist.
-    expect(store.digests.get(DAY)).toMatchObject({ headline: 'A new model family', story_count: 2, points: [{ title: 'Model X', story_ids: [big?.id] }] })
+    // The summary links to stored stories only: number 1 is the top story, 99 does not exist and stays plain text.
+    expect(store.digests.get(DAY)).toMatchObject({
+      headline: 'A new model family',
+      story_count: 2,
+      overview: 'OpenAI released Model X. Nothing else: no such story.',
+      summary: [[{ text: 'OpenAI released ' }, { text: 'Model X', story_id: big?.id }, { text: '. Nothing else: no such story.' }]],
+    })
 
     expect(calls.filter((call) => call.stage === 'triage').every((call) => call.model === 'claude-haiku-5-5')).toBe(true)
     expect(calls.filter((call) => call.stage === 'summarise').every((call) => call.model === 'claude-sonnet-5-5')).toBe(true)
@@ -202,27 +207,60 @@ describe('the daily run', () => {
   })
 })
 
-describe('the length of what is kept', () => {
-  it('keeps seven points of three stories each, a full overview and ten tags', async () => {
+describe('the summary of a day', () => {
+  const summaryOf = async (summary: { text: string; story: number | null }[][], tags = ['a']) => {
     const store = new MemoryStore()
-    const overview = words(100)
-    const text = words(60)
-    const points = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ title: `Point ${n}`, text, stories: [1, 2, 1, 2] }))
-    const tags = Array.from({ length: 12 }, (_, n) => `tag ${n}`)
-    await daily(
-      store,
-      MODEL_X,
-      answers({
-        summarise: (call) => ({ ...(answers()(call) as object), tags }),
-        briefing: () => ({ headline: 'A new model family', overview, points }),
-      }),
-    )
+    await daily(store, MODEL_X, answers({ summarise: (call) => ({ ...(answers()(call) as object), tags }), briefing: () => ({ headline: 'A new model family', summary }) }))
+    return { digest: store.digests.get(DAY), store }
+  }
 
-    const digest = store.digests.get(DAY)
-    expect(digest?.overview).toBe(overview)
-    expect(digest?.points).toHaveLength(7)
-    expect(digest?.points[0]).toEqual({ title: 'Point 1', text, story_ids: [1, 2] })
+  it('keeps two full paragraphs and ten tags', async () => {
+    const first = words(110)
+    const second = words(90)
+    const tags = Array.from({ length: 12 }, (_, n) => `tag ${n}`)
+    const { digest, store } = await summaryOf([[{ text: first, story: null }], [{ text: second, story: null }]], tags)
+
+    expect(digest?.summary).toEqual([[{ text: first }], [{ text: second }]])
+    expect(digest?.overview).toBe(`${first} ${second}`)
     expect(store.stories[0]?.tags).toEqual(tags.slice(0, 10))
+  })
+
+  it('puts the pieces together as running text, with a space where the model left none', async () => {
+    const { digest } = await summaryOf([
+      [
+        { text: 'A quiet day.', story: null },
+        { text: 'Model X', story: 1 },
+        { text: "'s launch led it, and", story: null },
+        { text: ' a startup ', story: 2 },
+        { text: 'raised money (', story: null },
+        { text: 'again', story: null },
+        { text: ').', story: null },
+      ],
+    ])
+    expect(digest?.overview).toBe("A quiet day. Model X's launch led it, and a startup raised money (again).")
+    // A link carries no space at its ends, so only its words are underlined.
+    expect(digest?.summary[0]).toEqual([{ text: 'A quiet day. ' }, { text: 'Model X', story_id: 1 }, { text: "'s launch led it, and " }, { text: 'a startup', story_id: 2 }, { text: ' raised money (again).' }])
+  })
+
+  it('links a story once, never a whole sentence, and drops what is empty', async () => {
+    const sentence = words(20)
+    const { digest } = await summaryOf([
+      [{ text: 'Model X', story: 1 }, { text: ' and again ', story: null }, { text: 'Model X', story: 1 }, { text: '. ', story: null }, { text: sentence, story: 2 }],
+      [{ text: '  ', story: null }],
+      [{ text: 'Third.', story: null }],
+      [{ text: 'A fourth paragraph is one too many.', story: null }],
+    ])
+    expect(digest?.summary).toEqual([[{ text: 'Model X', story_id: 1 }, { text: ` and again Model X. ${sentence}` }], [{ text: 'Third.' }]])
+  })
+
+  it('cuts an answer that ran away after the last paragraph that fits, and fails without any text', async () => {
+    const { digest } = await summaryOf([[{ text: words(200), story: null }], [{ text: words(300), story: null }]])
+    expect(digest?.summary).toHaveLength(1)
+
+    const store = new MemoryStore()
+    const { result } = await daily(store, MODEL_X, answers({ briefing: () => ({ headline: 'A headline', summary: [[{ text: ' ', story: null }]] }) }))
+    expect(result).toMatchObject({ status: 'failed', error: 'the briefing was not written' })
+    expect(store.digests.size).toBe(0)
   })
 
   it('tells the model how heavy each story is', async () => {
@@ -246,13 +284,13 @@ describe('writing a briefing again', () => {
     const store = new MemoryStore()
     await daily(store, MODEL_X)
     const before = store.digests.get(DAY)
-    const { result, calls, asked } = await brief(store, DAY, answers({ briefing: () => ({ headline: 'Rewritten', overview: 'New text.', points: [{ title: 'Model X', text: 'Still out.', stories: [1] }] }) }), { SITE_URL: 'https://site.example' })
+    const { result, calls, asked } = await brief(store, DAY, answers({ briefing: () => ({ headline: 'Rewritten', summary: [[{ text: 'New text about ', story: null }, { text: 'Model X', story: 1 }, { text: '.', story: null }]] }) }), { SITE_URL: 'https://site.example' })
 
     expect(result).toMatchObject({ status: 'ok', stats: { only: 'briefing', briefing: 'written', stories: 2, site: 'asked' } })
     // One call, and nothing collected, sorted or summarised.
     expect(calls.map((call) => call.stage)).toEqual(['briefing'])
     expect(store.items).toHaveLength(5)
-    expect(store.digests.get(DAY)).toMatchObject({ headline: 'Rewritten', overview: 'New text.', story_count: before?.story_count, item_count: before?.item_count })
+    expect(store.digests.get(DAY)).toMatchObject({ headline: 'Rewritten', overview: 'New text about Model X.', summary: [[{ text: 'New text about ' }, { text: 'Model X', story_id: 1 }, { text: '.' }]], story_count: before?.story_count, item_count: before?.item_count })
     expect(asked).toEqual([['/', `/d/${DAY}`, '/archive']])
     expect(store.runs.at(-1)).toMatchObject({ kind: 'daily', day: DAY, status: 'ok' })
     expect(store.runs.at(-1)?.cost_usd).toBeGreaterThan(0)

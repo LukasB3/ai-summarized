@@ -39,7 +39,7 @@ interface StoredStory extends Story, Pick<NewStory, 'primary_url' | 'model'> {}
 export class MemoryStore implements Store {
   items: StoredItem[] = []
   stories: StoredStory[] = []
-  digests = new Map<string, { headline: string; overview: string; points: unknown[]; story_count: number; item_count: number }>()
+  digests = new Map<string, { headline: string; overview: string; summary: { text: string; story_id?: number }[][]; story_count: number; item_count: number }>()
   reviews = new Map<string, { headline: string; overview: string; themes: unknown[]; watch: string; story_count: number }>()
   runs: ({ id: number; kind: string; day: string } & Partial<RunOutcome>)[] = []
   sources = new Map<string, { id: string; last_ok_at: string | null; last_error_at: string | null; failures: number; enabled: boolean; last_error: string | null }>()
@@ -132,11 +132,11 @@ export class MemoryStore implements Store {
     return this.stories.filter((story) => story.day >= fromDay && story.day <= toDay).sort((a, b) => b.score - a.score || a.id - b.id).slice(0, limit)
   }
 
-  async saveDigest(day: string, briefing: { headline: string; overview: string; points: unknown[] }, counts: { stories: number; items: number }) {
+  async saveDigest(day: string, briefing: { headline: string; overview: string; summary: { text: string; story_id?: number }[][] }, counts: { stories: number; items: number }) {
     this.digests.set(day, { ...briefing, story_count: counts.stories, item_count: counts.items })
   }
 
-  async updateDigestText(day: string, briefing: { headline: string; overview: string; points: unknown[] }) {
+  async updateDigestText(day: string, briefing: { headline: string; overview: string; summary: { text: string; story_id?: number }[][] }) {
     const digest = this.digests.get(day)
     if (!digest) return false
     this.digests.set(day, { ...digest, ...briefing })
