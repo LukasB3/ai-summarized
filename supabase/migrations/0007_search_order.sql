@@ -8,7 +8,16 @@
 -- question. Before, it also decided among stories that cover all of it
 -- whenever the question had a filler word in it.
 --
--- The rest of the function is as in 0006_search_by_meaning.sql.
+-- The stories found by meaning alone must be closer to the question than
+-- 0006 asked for: at least 0.845 (was 0.82), within 0.015 of the closest
+-- story (was 0.03), and at most four (was five). Tried on 18 questions against
+-- 193 stories: the looser limits listed about as many unrelated stories as
+-- related ones, these about one in five. They will need another look when the
+-- archive is many times larger, because the closest story to any question
+-- gets closer as there are more stories to choose from.
+--
+-- The rest of the function is as in 0006_search_by_meaning.sql. Applied to
+-- the database in two steps, as `search_order` and `search_meaning_limits`.
 
 create or replace function public.search_stories(q text, max_results integer default 30, skip integer default 0, q_embedding extensions.vector default null)
 returns table (
@@ -124,17 +133,17 @@ as $$
     where c.is_strict or (c.cover >= 0.25 and c.cover >= 0.6 * (select max(x.cover) from candidates x))
   ),
   -- Found by its meaning alone: a few stories that say it in other words. They
-  -- must be close to the question (0.82) and nearly as close as the closest
-  -- story (within 0.03); between those lines sit stories that only share a
+  -- must be close to the question (0.845) and nearly as close as the closest
+  -- story (within 0.015); below those lines sit stories that only share a
   -- field with the question.
   related as (
     select m.id, true as by_meaning, false as is_strict, 0::numeric as cover, 0::numeric as headline, m.sim
     from meaning m
     where m.id not in (select w.id from worded w)
-      and m.sim >= 0.82
-      and m.sim >= (select max(x.sim) from meaning x) - 0.03
+      and m.sim >= 0.845
+      and m.sim >= (select max(x.sim) from meaning x) - 0.015
     order by m.sim desc
-    limit 5
+    limit 4
   ),
   found as (
     select w.id, w.by_meaning, w.is_strict, w.cover, w.headline, w.sim from worded w

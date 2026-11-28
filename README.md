@@ -31,6 +31,7 @@ can rank it by impact alone or by fit alone instead. The steps are defined in
 | `worker/` | The daily and weekly job: Node 22, TypeScript, Anthropic SDK |
 | `web/` | The site: Next.js on Vercel |
 | `supabase/migrations/` | Database schema (Postgres on Supabase) |
+| `supabase/functions/embed/` | Edge function that turns text into a vector, for the search by meaning |
 | `infra/` | Server setup, deploy script, systemd units |
 
 ## The daily run
@@ -43,6 +44,7 @@ can rank it by impact alone or by fit alone instead. The steps are defined in
 4. **Summarise and score** each new story with a stronger model, from the reports and the text of the main article.
 5. **Rank** with the formula above.
 6. **Brief**: a headline and one summary of the day, written from the stored stories.
+7. **Vectors**: the new stories get their vector for the search by meaning. A failure here does not fail the run.
 
 A run stops asking the model when it has spent its budget (`RUN_BUDGET_USD`, 2 dollars by default) and records that. It can be started again on the same day without writing anything twice. On Sunday evening a second job writes the weekly review from the week's 25 best stories.
 
@@ -79,7 +81,9 @@ A headline's weight follows its impact score and its size the impact's name, so 
 
 A week's page lists the stories it is remembered for: a score of 70 or more or major impact, at least five, at most ten.
 
-The search (`supabase/migrations/0003_search.sql`, `0004_search_unknown_words.sql`) takes a question as well as keywords: words that say nothing about a topic are left out, a story ranks by how much of the rest it covers, rare words weigh more, and a word that matches nothing is tried as the beginning of a word. A word no story contains counts against every story, and a story must cover a quarter of the question to be listed. Quotes and a minus work as usual.
+The search (`supabase/migrations/0003_search.sql`, `0004_search_unknown_words.sql`) takes a question as well as keywords: words that say nothing about a topic are left out, a story ranks by how much of the rest it covers, rare words weigh more, and a word that matches nothing is tried as the beginning of a word. A word no story contains counts against every story, and a story must cover a quarter of the question to be listed. Quotes and a minus work as usual. Among stories that answer equally well, the higher score comes first.
+
+The search also finds stories by meaning (`0005_embeddings.sql` to `0007_search_order.sql`). Every story has a vector made by `gte-small`, the embedding model that runs inside Supabase's Edge Functions (`supabase/functions/embed`); no other service is involved. A search has its question turned into a vector by the same function, waits at most 1.5 seconds for it, and otherwise goes on with the words alone. The vector orders the stories that contain only some of the words, and up to four stories that contain none of them but are close in meaning are listed separately as "Related by meaning". Deploy the function with the Supabase MCP or `supabase functions deploy embed --no-verify-jwt`; it checks the project's API key itself.
 
 ```bash
 cd web
