@@ -16,8 +16,13 @@ Each story gets two scores from 0 to 100, both judged against a fixed scale:
 - **Fit**: how well it matches the interest profile in `worker/profile.md`.
 
 The final score is `0.6 × impact + 0.4 × fit`, plus up to 10 points for
-coverage by several independent outlets. Stories with an impact of 85 or more
-are marked as major and always shown first.
+coverage by several independent outlets.
+
+Impact also has a name, at the steps the scoring prompt gives the model: minor
+below 40, notable from 40, major from 70, field-changing from 90. A day is
+ranked by score, with a field-changing story first whatever its fit; the reader
+can rank it by impact alone or by fit alone instead. The steps are defined in
+`worker/src/rank.ts` and `web/src/lib/rank.ts` and must agree.
 
 ## Layout
 
@@ -39,7 +44,9 @@ are marked as major and always shown first.
 5. **Rank** with the formula above.
 6. **Brief**: one text about the day, written from the stored stories.
 
-A run stops asking the model when it has spent its budget (`RUN_BUDGET_USD`, 2 dollars by default) and records that. It can be started again on the same day without writing anything twice. On Sunday evening a second job writes the weekly review.
+A run stops asking the model when it has spent its budget (`RUN_BUDGET_USD`, 2 dollars by default) and records that. It can be started again on the same day without writing anything twice. On Sunday evening a second job writes the weekly review from the week's 25 best stories.
+
+Each point of a briefing and each theme of a review names up to three stories it rests on; the site links their sources under it.
 
 Text from feeds and articles is untrusted input: the model gets no tools, answers in a fixed schema, and the worker refuses to fetch addresses inside private networks.
 
@@ -52,6 +59,8 @@ npm test                      # unit tests and whole runs against fakes
 npm run typecheck
 npx tsx src/main.ts collect   # read all sources and print what they hold; no database, no model, no cost
 ```
+
+Two more commands write a text again from the stories already stored, each with one model call: `brief <YYYY-MM-DD>` for a day's briefing, `weekly <YYYY-MM-DD>` for the review of that day's week.
 
 On the server (`infra/provision.sh` once, then `infra/deploy.sh <ref>`):
 
@@ -66,7 +75,11 @@ The two secrets (`ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`) are stored on the s
 
 `web/` is a Next.js app on Vercel. It only reads: pages are rendered on the server from Supabase with the publishable key and rebuilt at most every five minutes. The browser talks to nobody but the site itself: no cookies, no analytics, fonts served from here.
 
-A headline's weight follows its impact score, so a day reads from heavy to light. The category filter works without script.
+A headline's weight follows its impact score and its size the impact's name, so a day reads from heavy to light. A long day shows its first twelve stories and opens the rest on request. Ranking, category filter and that fold run in the browser and keep nothing on the device; without scripts the page shows every story by score.
+
+A week's page lists the stories it is remembered for: a score of 70 or more or major impact, at least five, at most ten.
+
+The search (`supabase/migrations/0003_search.sql`) takes a question as well as keywords: words that say nothing about a topic are left out, a story ranks by how much of the rest it covers, rare words weigh more, and a word that matches nothing is tried as the beginning of a word. Quotes and a minus work as usual.
 
 ```bash
 cd web
