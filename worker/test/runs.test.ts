@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { runBrief } from '../src/brief.js'
 import type { Collected } from '../src/collect/index.js'
 import { runDaily } from '../src/daily.js'
 import type { RawItem } from '../src/feeds.js'
@@ -23,6 +24,9 @@ const MODEL_X = {
   hn: [entry('https://openai.com/news/model-x', 'Introducing Model X', { points: 650, discussionUrl: 'https://news.ycombinator.com/item?id=1' })],
   techcrunch: [entry('https://techcrunch.com/funding', 'Startup raises a round')],
 }
+
+// A text of exactly this many words, as long as real prose (seven characters a word with its space).
+const words = (count: number): string => Array.from({ length: count }, () => 'longer').join(' ')
 
 // Answers the way a sensible model would for the entries above.
 function answers(overrides: Partial<Record<Call['stage'], (call: Call) => Reply>> = {}) {
@@ -198,6 +202,86 @@ describe('the daily run', () => {
   })
 })
 
+describe('the length of what is kept', () => {
+  it('keeps seven points of three stories each, a full overview and ten tags', async () => {
+    const store = new MemoryStore()
+    const overview = words(100)
+    const text = words(60)
+    const points = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ title: `Point ${n}`, text, stories: [1, 2, 1, 2] }))
+    const tags = Array.from({ length: 12 }, (_, n) => `tag ${n}`)
+    await daily(
+      store,
+      MODEL_X,
+      answers({
+        summarise: (call) => ({ ...(answers()(call) as object), tags }),
+        briefing: () => ({ headline: 'A new model family', overview, points }),
+      }),
+    )
+
+    const digest = store.digests.get(DAY)
+    expect(digest?.overview).toBe(overview)
+    expect(digest?.points).toHaveLength(7)
+    expect(digest?.points[0]).toEqual({ title: 'Point 1', text, story_ids: [1, 2] })
+    expect(store.stories[0]?.tags).toEqual(tags.slice(0, 10))
+  })
+
+  it('tells the model how heavy each story is', async () => {
+    const { calls } = await daily(new MemoryStore(), MODEL_X)
+    const listing = calls.find((call) => call.stage === 'briefing')?.user ?? ''
+    expect(listing).toContain('[1] (models, field-changing impact, 3 sources) OpenAI releases Model X')
+    expect(listing).toContain('[2] (business, notable impact, 1 source) Startup raises a round')
+  })
+})
+
+describe('writing a briefing again', () => {
+  const brief = async (store: MemoryStore, day: string, reply = answers(), overrides = {}) => {
+    const claude = fakeClaude(reply)
+    const cfg = config(overrides)
+    const asked: string[][] = []
+    const result = await runBrief(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), day, { log: () => {}, request: async (paths) => void asked.push(paths) })
+    return { result, calls: claude.calls, asked }
+  }
+
+  it('replaces the text from the stored stories and keeps the counts', async () => {
+    const store = new MemoryStore()
+    await daily(store, MODEL_X)
+    const before = store.digests.get(DAY)
+    const { result, calls, asked } = await brief(store, DAY, answers({ briefing: () => ({ headline: 'Rewritten', overview: 'New text.', points: [{ title: 'Model X', text: 'Still out.', stories: [1] }] }) }), { SITE_URL: 'https://site.example' })
+
+    expect(result).toMatchObject({ status: 'ok', stats: { only: 'briefing', briefing: 'written', stories: 2, site: 'asked' } })
+    // One call, and nothing collected, sorted or summarised.
+    expect(calls.map((call) => call.stage)).toEqual(['briefing'])
+    expect(store.items).toHaveLength(5)
+    expect(store.digests.get(DAY)).toMatchObject({ headline: 'Rewritten', overview: 'New text.', story_count: before?.story_count, item_count: before?.item_count })
+    expect(asked).toEqual([['/', `/d/${DAY}`, '/archive']])
+    expect(store.runs.at(-1)).toMatchObject({ kind: 'daily', day: DAY, status: 'ok' })
+    expect(store.runs.at(-1)?.cost_usd).toBeGreaterThan(0)
+  })
+
+  it('fails without changing anything when the day has no stories or no briefing', async () => {
+    const store = new MemoryStore()
+    await daily(store, MODEL_X, answers({ briefing: () => ({ refuse: true }) }))
+
+    const empty = await brief(store, '2026-11-01')
+    expect(empty.result).toMatchObject({ status: 'failed', error: 'no stories on 2026-11-01' })
+    expect(empty.calls).toHaveLength(0)
+
+    const unwritten = await brief(store, DAY)
+    expect(unwritten.result).toMatchObject({ status: 'failed', stats: { briefing: 'no briefing to rewrite' } })
+    expect(store.digests.size).toBe(0)
+    expect(unwritten.asked).toEqual([])
+  })
+
+  it('keeps the old text when the model gives no answer', async () => {
+    const store = new MemoryStore()
+    await daily(store, MODEL_X)
+    const { result } = await brief(store, DAY, answers({ briefing: () => ({ refuse: true }) }))
+
+    expect(result).toMatchObject({ status: 'failed', error: 'the briefing was not written' })
+    expect(store.digests.get(DAY)).toMatchObject({ headline: 'A new model family' })
+  })
+})
+
 describe('the weekly review', () => {
   const story = (id: number, day: string) => ({
     id, day, title: `Story ${id}`, summary: 's', why_it_matters: 'w', category: 'models' as const, tags: [], impact: 50, fit: 50, coverage: 0,
@@ -218,16 +302,50 @@ describe('the weekly review', () => {
     expect(claude.calls[0]?.model).toBe('claude-opus-5-5')
   })
 
-  it('writes nothing for a week with too few stories', async () => {
+  it('reviews a quiet week too, and writes nothing for a week without stories', async () => {
     const store = new MemoryStore()
     store.stories = [story(1, '2026-11-18')]
     const claude = fakeClaude(answers())
     const cfg = config()
-    const result = await runWeekly(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), { now: NOW, log: () => {} })
+    const quiet = await runWeekly(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), { now: NOW, log: () => {} })
 
-    expect(result.status).toBe('ok')
-    expect(store.reviews.size).toBe(0)
-    expect(claude.calls).toHaveLength(0)
+    expect(quiet.status).toBe('ok')
+    expect(store.reviews.get('2026-W47')).toMatchObject({ story_count: 1 })
+
+    const empty = new MemoryStore()
+    const result = await runWeekly(cfg, empty, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), { now: NOW, log: () => {} })
+    expect(result).toMatchObject({ status: 'ok', stats: { review: 'no stories' } })
+    expect(empty.reviews.size).toBe(0)
+    expect(claude.calls).toHaveLength(1)
+  })
+
+  it('writes the review of another week when given a day in it', async () => {
+    const store = new MemoryStore()
+    store.stories = [story(1, '2026-11-18'), story(2, '2026-11-10'), story(3, '2026-11-12')]
+    const claude = fakeClaude(answers())
+    const cfg = config()
+    await runWeekly(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), { now: NOW, day: '2026-11-15', log: () => {} })
+
+    expect([...store.reviews.keys()]).toEqual(['2026-W46'])
+    expect(store.reviews.get('2026-W46')).toMatchObject({ story_count: 2 })
+  })
+
+  it('keeps five themes of three stories each and does not cut a text of the length asked for', async () => {
+    const store = new MemoryStore()
+    store.stories = [1, 2, 3, 4, 5, 6].map((id) => story(id, '2026-11-18'))
+    const overview = words(180)
+    const text = words(100)
+    const themes = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ title: `Theme ${n}`, text, stories: [1, 2, 3, 4, 5] }))
+    const claude = fakeClaude(answers({ review: () => ({ headline: 'The week', overview, themes, watch: 'Next week.' }) }))
+    const cfg = config()
+    await runWeekly(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), { now: NOW, log: () => {} })
+
+    const review = store.reviews.get('2026-W47')
+    expect(review?.overview).toBe(overview)
+    expect(review?.themes).toHaveLength(5)
+    expect(review?.themes[0]).toEqual({ title: 'Theme 1', text, story_ids: [1, 2, 3] })
+    // The model reads each story's impact as a word and the day it ran.
+    expect(claude.calls[0]?.user).toContain('[1] (2026-11-18, models, notable impact, 1 source) Story 1')
   })
 })
 

@@ -199,6 +199,14 @@ export class Db {
     must(await this.client.from('digests').upsert(row, { onConflict: 'day' }).select('day'), 'save digest')
   }
 
+  // Writes the text of an existing digest again and leaves its counts as the
+  // daily run stored them. False when the day has no digest.
+  async updateDigestText(day: string, briefing: Briefing, model: string): Promise<boolean> {
+    const change = { headline: briefing.headline, overview: briefing.overview, points: briefing.points, model, updated_at: new Date().toISOString() }
+    const rows = must(await this.client.from('digests').update(change).eq('day', day).select('day'), 'rewrite digest') as unknown[]
+    return rows.length > 0
+  }
+
   async saveReview(week: Week, review: Review, storyCount: number, model: string): Promise<void> {
     const row = {
       week: week.week, week_start: week.start, week_end: week.end,

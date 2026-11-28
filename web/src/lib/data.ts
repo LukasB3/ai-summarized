@@ -1,4 +1,10 @@
+// This file reads the environment when it loads and belongs to the server. If
+// a component that runs in the browser ever imported it, the build fails here
+// instead of the page failing there.
+import 'server-only'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import { MAX_SOURCES } from './format'
+import { WEEK_TOP, weekTop } from './rank'
 import { SAMPLE_DIGESTS, SAMPLE_REVIEW, SAMPLE_SOURCES, SAMPLE_STORIES } from './sample'
 import type { DayEntry, Digest, Review, SourceStatus, Story, WeekEntry } from './types'
 
@@ -6,7 +12,7 @@ import type { DayEntry, Digest, Review, SourceStatus, Story, WeekEntry } from '.
 // key, what the database's row-level security opens to everyone. Pages are
 // rebuilt at most every few minutes, so these queries run rarely.
 
-const STORY_COLUMNS = 'id, day, title, summary, why_it_matters, category, tags, impact, fit, coverage, score, score_reason, major, links, source_count'
+const STORY_COLUMNS = 'id, day, title, summary, why_it_matters, category, tags, impact, fit, coverage, score, links, source_count'
 
 const url = process.env.SUPABASE_URL
 const key = process.env.SUPABASE_PUBLISHABLE_KEY
@@ -84,34 +90,58 @@ export async function weeks(): Promise<WeekEntry[]> {
 
 export interface WeekPage {
   review: Review
-  // The stories the review refers to, by id.
-  stories: Map<number, Story>
+  // The stories whose sources the themes link to, by id.
+  cited: Map<number, Story>
+  // The week's most important stories, best first.
+  top: Story[]
 }
+
+// The stories a theme's source links can come from. Older reviews cite up to
+// seven stories per theme; the page links the first few.
+const citedIds = (review: Review): number[] => [...new Set(review.themes.flatMap((theme) => theme.story_ids.slice(0, MAX_SOURCES)))]
 
 export async function weekPage(week: string): Promise<WeekPage | null> {
   if (useSample) {
     if (week !== SAMPLE_REVIEW.week) return null
-    return { review: SAMPLE_REVIEW, stories: new Map(SAMPLE_STORIES.map((story) => [story.id, story])) }
+    const ofWeek = SAMPLE_STORIES.filter((story) => story.day >= SAMPLE_REVIEW.week_start && story.day <= SAMPLE_REVIEW.week_end)
+    return { review: SAMPLE_REVIEW, cited: new Map(SAMPLE_STORIES.map((story) => [story.id, story])), top: weekTop(ofWeek) }
   }
   const review = must(await db().from('reviews').select('week, week_start, week_end, headline, overview, themes, watch, story_count').eq('week', week).maybeSingle(), 'the review') as Review | null
   if (!review) return null
-  const ids = [...new Set(review.themes.flatMap((theme) => theme.story_ids))]
-  const stories = ids.length > 0 ? (must(await db().from('stories').select(STORY_COLUMNS).in('id', ids), 'the stories of the review') as Story[]) : []
-  return { review, stories: new Map(stories.map((story) => [story.id, story])) }
+  const ofWeek = () => db().from('stories').select(STORY_COLUMNS).gte('day', review.week_start).lte('day', review.week_end)
+  const best = (stories: ReturnType<typeof ofWeek>) => stories.order('score', { ascending: false }).order('id', { ascending: true }).limit(WEEK_TOP.atMost)
+  const ids = citedIds(review)
+  // Everything weekTop can choose from: the week's best by score, and its
+  // stories of major impact, which a low fit can keep out of the first list.
+  const [cited, byScore, heavy] = await Promise.all([
+    ids.length > 0 ? db().from('stories').select(STORY_COLUMNS).in('id', ids) : Promise.resolve({ data: [], error: null }),
+    best(ofWeek()),
+    best(ofWeek().gte('impact', WEEK_TOP.impact)),
+  ])
+  const candidates = new Map([...(must(byScore, 'the best stories of the week') as Story[]), ...(must(heavy, 'the major stories of the week') as Story[])].map((story) => [story.id, story]))
+  return {
+    review,
+    cited: new Map((must(cited, 'the stories of the review') as Story[]).map((story) => [story.id, story])),
+    top: weekTop([...candidates.values()]),
+  }
 }
 
 // --- search ------------------------------------------------------------------
 
 export const MAX_QUERY_LENGTH = 200
+export const MAX_RESULTS = 40
 
 export async function search(query: string): Promise<Story[]> {
   const q = query.trim().slice(0, MAX_QUERY_LENGTH)
   if (!q) return []
   if (useSample) {
+    // A stand-in for the database's search: stories that contain more of the words come first.
     const words = q.toLowerCase().split(/\s+/)
-    return SAMPLE_STORIES.filter((story) => words.every((word) => `${story.title} ${story.summary} ${story.tags.join(' ')}`.toLowerCase().includes(word)))
+    const hits = (story: Story): number => words.filter((word) => `${story.title} ${story.summary} ${story.tags.join(' ')}`.toLowerCase().includes(word)).length
+    return SAMPLE_STORIES.filter((story) => hits(story) > 0).sort((a, b) => hits(b) - hits(a) || byScore(a, b))
   }
-  return must(await db().rpc('search_stories', { q, max_results: 40 }), 'the search results') as Story[]
+  // The function (supabase/migrations/0003_search.sql and 0004) orders by how much of the question a story covers.
+  return must(await db().rpc('search_stories', { q, max_results: MAX_RESULTS }), 'the search results') as Story[]
 }
 
 // --- sources -----------------------------------------------------------------

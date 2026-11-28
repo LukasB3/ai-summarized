@@ -1,9 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { SourceLinks } from '@/components/SourceLinks'
+import { StoryItem } from '@/components/StoryItem'
 import { weekPage } from '@/lib/data'
-import { isWeek, mediumDay, weekName, weekRange } from '@/lib/format'
-import type { Story } from '@/lib/types'
+import { excerpt, isWeek, mediumDay, weekName, weekRange } from '@/lib/format'
+import { rankBy } from '@/lib/rank'
 
 export const revalidate = 300
 
@@ -15,15 +17,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { week } = await params
   const page = isWeek(week) ? await weekPage(week) : null
   if (!page) return {}
-  return { title: `${page.review.headline} (${weekName(week)})`, description: page.review.overview, alternates: { canonical: `/week/${week}` } }
+  return { title: `${page.review.headline} (${weekName(week)})`, description: excerpt(page.review.overview), alternates: { canonical: `/week/${week}` } }
 }
 
+// A week: what it added up to, the few themes that made it, and the stories it
+// is remembered for. Everything else of the week is in the archive, day by day.
 export default async function WeekReview({ params }: Props) {
   const { week } = await params
   if (!isWeek(week)) notFound()
   const page = await weekPage(week)
   if (!page) notFound()
-  const { review, stories } = page
+  const { review, cited, top } = page
 
   return (
     <main className="page py-10">
@@ -34,38 +38,39 @@ export default async function WeekReview({ params }: Props) {
       <p className="briefing-overview">{review.overview}</p>
 
       <div className="mt-10">
-        {review.themes.map((theme) => {
-          const referenced = theme.story_ids.map((id) => stories.get(id)).filter((story): story is Story => story !== undefined)
-          return (
-            <section key={theme.title} className="border-t-2 border-ink pt-4 pb-8">
-              <h2 className="section-title">{theme.title}</h2>
-              <p className="prose-text mt-2 max-w-[40rem]">{theme.text}</p>
-              {referenced.length > 0 && (
-                <ul className="mt-3 grid gap-1.5">
-                  {referenced.map((story) => (
-                    <li key={story.id} className="quiet">
-                      <Link href={`/d/${story.day}#s-${story.id}`} className="font-semibold text-ink">
-                        {story.title}
-                      </Link>{' '}
-                      <span className="whitespace-nowrap">{mediumDay(story.day)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          )
-        })}
+        {review.themes.map((theme) => (
+          <section key={theme.title} className="theme">
+            <h2 className="section-title">{theme.title}</h2>
+            <p className="prose-text mt-2 max-w-[40rem]">{theme.text}</p>
+            <SourceLinks ids={theme.story_ids} stories={cited} />
+          </section>
+        ))}
+        {review.watch && (
+          <section className="theme">
+            <h2 className="section-title">Next week</h2>
+            <p className="prose-text mt-2 max-w-[40rem]">{review.watch}</p>
+          </section>
+        )}
       </div>
 
-      {review.watch && (
-        <section className="border-t-2 border-ink pt-4">
-          <h2 className="section-title">Next week</h2>
-          <p className="prose-text mt-2 max-w-[40rem]">{review.watch}</p>
+      {top.length > 0 && (
+        <section className="mt-4" aria-labelledby="top">
+          <div className="list-head">
+            <h2 id="top" className="section-title">
+              The week&rsquo;s most important stories
+            </h2>
+          </div>
+          <ol className="stories">
+            {rankBy(top, 'score').map((entry) => (
+              <StoryItem key={entry.story.id} ranked={entry} showDay={mediumDay(entry.story.day)} />
+            ))}
+          </ol>
         </section>
       )}
 
-      <p className="quiet mt-10">
-        Written from the {review.story_count} highest-ranked stories of the week. <Link href="/weeks">All weekly reviews</Link>
+      <p className="quiet mt-10 border-t border-line pt-5">
+        Written from the {review.story_count === 1 ? 'one story' : `${review.story_count} highest-ranked stories`} of the week. Every story of a day is in the <Link href="/archive">archive</Link>.{' '}
+        <Link href="/weeks">All weekly reviews</Link>
       </p>
     </main>
   )

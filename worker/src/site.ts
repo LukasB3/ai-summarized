@@ -22,18 +22,25 @@ export const WAITS = [8, 8, 60, 60, 60, 60, 60, 60]
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
+const address = (siteUrl: string, path: string): string => new URL(path, siteUrl).toString()
+
+// Asks for each page once, which starts its re-render when it is older than
+// five minutes. A failed request only means that page is re-rendered by its
+// next visitor.
+export async function requestPages(siteUrl: string, paths: string[], get: Get): Promise<void> {
+  await Promise.all(paths.map((path) => get(address(siteUrl, path)).catch(() => null)))
+}
+
 export async function refreshSite(siteUrl: string, refresh: Refresh, get: Get, wait: (ms: number) => Promise<void> = sleep): Promise<boolean> {
-  const address = (path: string): string => new URL(path, siteUrl).toString()
   const shows = async (): Promise<boolean> => {
     try {
-      const page = await get(address(refresh.check.path))
+      const page = await get(address(siteUrl, refresh.check.path))
       return page.status === 200 && page.text.toLowerCase().includes(refresh.check.contains.toLowerCase())
     } catch {
       return false
     }
   }
-  // A failed request only means that page is re-rendered by its next visitor.
-  await Promise.all(refresh.paths.map((path) => get(address(path)).catch(() => null)))
+  await requestPages(siteUrl, refresh.paths, get)
   for (const seconds of WAITS) {
     await wait(seconds * 1000)
     if (await shows()) return true

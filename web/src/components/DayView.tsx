@@ -1,22 +1,15 @@
 import Link from 'next/link'
 import type { DayPage } from '@/lib/data'
 import { clockTime, longDay, mediumDay } from '@/lib/format'
-import { rank, type Ranked } from '@/lib/rank'
 import { RUN_TIME } from '@/lib/site'
-import { CATEGORIES, CATEGORY_NAMES, type Category } from '@/lib/types'
-import { StoryItem } from './StoryItem'
+import { SourceLinks } from './SourceLinks'
+import { StoryList } from './StoryList'
 
 // A day: the briefing, then every story in ranked order. `stale` is set on the
 // front page when the newest digest is older than it should be.
 export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
   const { day, digest, stories, previous, next } = page
-  const ranked = rank(stories)
-  const upper = ranked.filter((entry) => entry.tier !== 'low')
-  const lower = ranked.filter((entry) => entry.tier === 'low')
-  const position = new Map(ranked.map((entry) => [entry.story.id, entry]))
-  const counts = new Map<Category, number>()
-  for (const story of stories) counts.set(story.category, (counts.get(story.category) ?? 0) + 1)
-  const present = CATEGORIES.filter((category) => counts.has(category))
+  const byId = new Map(stories.map((story) => [story.id, story]))
 
   return (
     <main className="page day">
@@ -27,6 +20,7 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
       )}
 
       <section className="pt-8 pb-10" aria-labelledby="briefing">
+        {/* After a run the worker waits for this element with the new day in it (worker/src/site.ts). */}
         <p className="briefing-date">
           <time dateTime={day}>{longDay(day)}</time>
         </p>
@@ -39,11 +33,13 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
             {digest.points.length > 0 && (
               <ul className="points">
                 {digest.points.map((point) => {
-                  const target = point.story_ids.map((id) => position.get(id)).find((entry): entry is Ranked => entry !== undefined)
+                  // The title jumps to the story in the list below; the sources line leaves the site.
+                  const target = point.story_ids.find((id) => byId.has(id))
                   return (
                     <li key={point.title} className="point">
-                      <h2 className="point-title">{target ? <a href={`#s-${target.story.id}`}>{point.title}</a> : point.title}</h2>
+                      <h2 className="point-title">{target === undefined ? point.title : <a href={`#s-${target}`}>{point.title}</a>}</h2>
                       <p className="point-text">{point.text}</p>
+                      <SourceLinks ids={point.story_ids} stories={byId} />
                     </li>
                   )
                 })}
@@ -64,52 +60,7 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
       </section>
 
       <section aria-labelledby="stories">
-        <div className="border-t-2 border-ink pt-4 pb-5">
-          <h2 id="stories" className="section-title">
-            Ranked stories
-          </h2>
-          <p className="legend quiet mt-1">
-            <span>The heavier the headline, the higher the impact:</span>
-            <span className="legend-sample" aria-hidden="true">
-              <span style={{ fontWeight: 300 }}>minor</span> <span style={{ fontWeight: 500 }}>notable</span>{' '}
-              <span style={{ fontWeight: 650 }}>major</span> <span style={{ fontWeight: 800 }}>field-changing</span>
-            </span>
-          </p>
-          {present.length > 1 && (
-            <fieldset className="filter mt-4">
-              <legend className="sr-only">Show a category</legend>
-              <input type="radio" name="category" id="filter-all" defaultChecked />
-              <label htmlFor="filter-all">
-                All <span className="count">{stories.length}</span>
-              </label>
-              {present.map((category) => (
-                <span key={category} className="contents">
-                  <input type="radio" name="category" id={`filter-${category}`} />
-                  <label htmlFor={`filter-${category}`}>
-                    {CATEGORY_NAMES[category]} <span className="count">{counts.get(category)}</span>
-                  </label>
-                </span>
-              ))}
-            </fieldset>
-          )}
-        </div>
-
-        <ol>
-          {upper.map((entry) => (
-            <StoryItem key={entry.story.id} ranked={entry} />
-          ))}
-        </ol>
-
-        {lower.length > 0 && (
-          <details className="lower" open={upper.length === 0}>
-            <summary>Lower-ranked stories</summary>
-            <ol>
-              {lower.map((entry) => (
-                <StoryItem key={entry.story.id} ranked={entry} />
-              ))}
-            </ol>
-          </details>
-        )}
+        <StoryList stories={stories} />
       </section>
 
       <nav className="step mt-10 border-t border-line pt-5" aria-label="Other days">

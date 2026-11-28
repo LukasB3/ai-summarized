@@ -8,6 +8,13 @@ export const berlinDay = (at: Date = new Date()): string => berlin.format(at)
 const toUtc = (day: string): Date => new Date(`${day}T00:00:00Z`)
 const fromUtc = (date: Date): string => date.toISOString().slice(0, 10)
 
+// A real calendar day in the form 'YYYY-MM-DD'.
+export function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = toUtc(value)
+  return !Number.isNaN(date.getTime()) && fromUtc(date) === value
+}
+
 export function addDays(day: string, n: number): string {
   const date = toUtc(day)
   date.setUTCDate(date.getUTCDate() + n)
