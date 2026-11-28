@@ -131,17 +131,64 @@ export async function weekPage(week: string): Promise<WeekPage | null> {
 export const MAX_QUERY_LENGTH = 200
 export const MAX_RESULTS = 40
 
-export async function search(query: string): Promise<Story[]> {
+export interface Found {
+  // Stories that contain words of the question, the best match first.
+  worded: Story[]
+  // Stories found by meaning alone: about the same thing, in other words.
+  related: Story[]
+}
+
+// The question as a vector, from the edge function that also made the stories'
+// vectors (supabase/functions/embed). The function sleeps when nobody has
+// searched for a while and then needs a moment to wake, so the search waits
+// this long and otherwise goes on with the words alone.
+const VECTOR_WAIT_MS = 1500
+
+async function askEmbed(input: string, waitMs: number): Promise<number[] | null> {
+  const response = await fetch(`${url}/functions/v1/embed`, {
+    method: 'POST',
+    // The key goes in `apikey`; the region keeps the words in Frankfurt, next to the database.
+    headers: { apikey: key as string, 'Content-Type': 'application/json', 'x-region': 'eu-central-1' },
+    body: JSON.stringify({ input }),
+    signal: AbortSignal.timeout(waitMs),
+    cache: 'no-store',
+  })
+  if (!response.ok) throw new Error(`the embed function answered ${response.status}`)
+  const vector = ((await response.json()) as { embeddings?: unknown[] }).embeddings?.[0]
+  return Array.isArray(vector) && vector.length > 0 ? (vector as number[]) : null
+}
+
+async function questionVector(q: string): Promise<number[] | null> {
+  try {
+    return await askEmbed(q, VECTOR_WAIT_MS)
+  } catch (problem) {
+    // The reason, for the server's log; never the words that were searched for.
+    console.error(`search without meaning: ${problem instanceof Error ? problem.message : 'no vector'}`)
+    return null
+  }
+}
+
+// Wakes the function while the reader is still typing: called when the search
+// page is opened without a question. Nothing depends on the answer.
+export async function wakeSearch(): Promise<void> {
+  if (useSample) return
+  await askEmbed('wake', 10_000).catch(() => null)
+}
+
+export async function search(query: string): Promise<Found> {
   const q = query.trim().slice(0, MAX_QUERY_LENGTH)
-  if (!q) return []
+  if (!q) return { worded: [], related: [] }
   if (useSample) {
     // A stand-in for the database's search: stories that contain more of the words come first.
     const words = q.toLowerCase().split(/\s+/)
     const hits = (story: Story): number => words.filter((word) => `${story.title} ${story.summary} ${story.tags.join(' ')}`.toLowerCase().includes(word)).length
-    return SAMPLE_STORIES.filter((story) => hits(story) > 0).sort((a, b) => hits(b) - hits(a) || byScore(a, b))
+    return { worded: SAMPLE_STORIES.filter((story) => hits(story) > 0).sort((a, b) => hits(b) - hits(a) || byScore(a, b)), related: [] }
   }
-  // The function (supabase/migrations/0003_search.sql and 0004) orders by how much of the question a story covers.
-  return must(await db().rpc('search_stories', { q, max_results: MAX_RESULTS }), 'the search results') as Story[]
+  const vector = await questionVector(q)
+  // The function (supabase/migrations/0006_search_by_meaning.sql) lists the stories found by
+  // their words first, by how much of the question they cover, then those found by meaning alone.
+  const rows = must(await db().rpc('search_stories', { q, max_results: MAX_RESULTS, ...(vector ? { q_embedding: JSON.stringify(vector) } : {}) }), 'the search results') as (Story & { by_meaning?: boolean })[]
+  return { worded: rows.filter((row) => !row.by_meaning), related: rows.filter((row) => row.by_meaning) }
 }
 
 // --- sources -----------------------------------------------------------------
