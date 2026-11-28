@@ -169,47 +169,20 @@
     text-wrap: balance;
   }
 
+  /* The summary of a day or a week: one or two paragraphs to read through. */
   .briefing-overview {
     margin-top: 1.25rem;
     font-family: var(--font-text);
-    font-size: clamp(1.125rem, 1.05rem + 0.4vw, 1.3125rem);
-    line-height: 1.55;
-    max-width: 38rem;
+    font-size: clamp(1.125rem, 1.07rem + 0.3vw, 1.25rem);
+    line-height: 1.6;
+    max-width: 40rem;
   }
 
-  .points {
-    margin-top: 1.75rem;
-    display: grid;
-    gap: 1rem 2rem;
+  .briefing-overview + .briefing-overview {
+    margin-top: 0.875rem;
   }
 
-  @media (min-width: 40rem) {
-    .points {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-
-  .point {
-    padding-top: 0.75rem;
-    border-top: 2px solid var(--ink);
-  }
-
-  .point-title {
-    font-weight: 700;
-    font-size: 1.0625rem;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-  }
-
-  .point-text {
-    margin-top: 0.25rem;
-    font-family: var(--font-text);
-    font-size: 0.9875rem;
-    line-height: 1.5;
-  }
-
-  /* Where a point of the briefing or a theme of the week can be read: links
-     that leave the site. */
+  /* Where a theme of the week can be read: links that leave the site. */
   .sources {
     margin-top: 0.5rem;
     display: flex;
@@ -442,12 +415,10 @@
     letter-spacing: -0.03em;
   }
 
-  /* The signal colour: the rank and the impact of a major story, and a rule
-     above a field-changing one. */
+  /* The signal colour: the rank, the tag and the impact of a major story, and
+     a rule above a field-changing one. */
   .story[data-level='major'] .rank,
-  .story[data-level='field-changing'] .rank,
-  .story[data-level='major'] .level,
-  .story[data-level='field-changing'] .level {
+  .story[data-level='field-changing'] .rank {
     color: var(--signal-text);
   }
 
@@ -509,9 +480,34 @@
     transform: scaleX(calc(var(--value) / 100));
   }
 
+  /* The impact as a word: a tag, quiet for a minor story, outlined in the
+     signal colour for a major one, filled for a field-changing one. */
   .level {
-    font-weight: var(--weight, 500);
+    padding: 0.0625rem 0.5rem;
+    border: 1px solid var(--slate);
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.4;
     color: var(--ink);
+    white-space: nowrap;
+  }
+
+  .story[data-level='minor'] .level {
+    border-color: var(--line);
+    font-weight: 500;
+    color: var(--slate);
+  }
+
+  .story[data-level='major'] .level {
+    border-color: var(--signal-text);
+    color: var(--signal-text);
+  }
+
+  .story[data-level='field-changing'] .level {
+    border-color: var(--signal-text);
+    background: var(--signal-text);
+    color: var(--paper);
   }
 
   @media (prefers-reduced-motion: no-preference) {

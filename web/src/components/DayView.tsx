@@ -1,12 +1,13 @@
 import Link from 'next/link'
+import { Fragment } from 'react'
 import type { DayPage } from '@/lib/data'
-import { clockTime, longDay, mediumDay } from '@/lib/format'
+import { firstSource, longDay, mediumDay } from '@/lib/format'
 import { RUN_TIME } from '@/lib/site'
-import { SourceLinks } from './SourceLinks'
+import { ExternalLink } from './ExternalLink'
 import { StoryList } from './StoryList'
 
-// A day: the briefing, then every story in ranked order. `stale` is set on the
-// front page when the newest digest is older than it should be.
+// A day: the summary, then directly every story in ranked order. `stale` is
+// set on the front page when the newest digest is older than it should be.
 export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
   const { day, digest, stories, previous, next } = page
   const byId = new Map(stories.map((story) => [story.id, story]))
@@ -29,25 +30,30 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
             <h1 id="briefing" className="briefing-headline">
               {digest.headline}
             </h1>
-            <p className="briefing-overview">{digest.overview}</p>
-            {digest.points.length > 0 && (
-              <ul className="points">
-                {digest.points.map((point) => {
-                  // The title jumps to the story in the list below; the sources line leaves the site.
-                  const target = point.story_ids.find((id) => byId.has(id))
-                  return (
-                    <li key={point.title} className="point">
-                      <h2 className="point-title">{target === undefined ? point.title : <a href={`#s-${target}`}>{point.title}</a>}</h2>
-                      <p className="point-text">{point.text}</p>
-                      <SourceLinks ids={point.story_ids} stories={byId} />
-                    </li>
-                  )
-                })}
-              </ul>
+            {digest.summary.length > 0 ? (
+              // The words that name a development lead to the source of its story.
+              digest.summary.map((paragraph, index) => (
+                <p key={index} className="briefing-overview">
+                  {paragraph.map((piece, at) => {
+                    const story = piece.story_id === undefined ? undefined : byId.get(piece.story_id)
+                    const href = story ? firstSource(story) : null
+                    return (
+                      <Fragment key={at}>
+                        {story && href ? (
+                          <ExternalLink href={href} about={story.title}>
+                            {piece.text}
+                          </ExternalLink>
+                        ) : (
+                          piece.text
+                        )}
+                      </Fragment>
+                    )
+                  })}
+                </p>
+              ))
+            ) : (
+              <p className="briefing-overview">{digest.overview}</p>
             )}
-            <p className="quiet mt-6">
-              {stories.length} {stories.length === 1 ? 'story' : 'stories'}, chosen from {digest.item_count} new entries. Written at {clockTime(digest.updated_at)} Central European Time.
-            </p>
           </>
         ) : (
           <>

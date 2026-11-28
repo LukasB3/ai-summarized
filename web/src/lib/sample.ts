@@ -107,30 +107,25 @@ export const SAMPLE_STORIES: Story[] = [
   }),
 ]
 
+// A summary as the worker stores it: text, and links written as [words](story id).
+const pieces = (text: string) =>
+  text.split(/(\[[^\]]+\]\(\d+\))/).filter(Boolean).map((part) => {
+    const link = /^\[([^\]]+)\]\((\d+)\)$/.exec(part)
+    return link ? { text: link[1] as string, story_id: Number(link[2]) } : { text: part }
+  })
+
+const digest = (day: string, headline: string, updated_at: string, paragraphs: string[]): Digest => {
+  const summary = paragraphs.map(pieces)
+  return { day, headline, updated_at, summary, overview: summary.map((paragraph) => paragraph.map((piece) => piece.text).join('')).join(' ') }
+}
+
 export const SAMPLE_DIGESTS: Digest[] = [
-  {
-    day: TODAY,
-    headline: 'A new model family, and a clearer look inside one',
-    overview: 'Northwind Labs released Atlas, its first new model generation in two years, with a context window of two million tokens. Separately, researchers traced how a deployed model plans ahead, the most complete account of its kind. The rest of the day was quieter: tools, an open-weights release and final regulatory guidance.',
-    points: [
-      { title: 'Atlas arrives', text: 'Three sizes, available today, and a 14-point jump on agentic coding. The largest reads two million tokens at once.', story_ids: [1] },
-      { title: 'Planning, located', text: 'One circuit across forty layers carries multi-step planning; switching it off leaves single-step answers intact.', story_ids: [2] },
-      { title: 'Agents keep getting longer leashes', text: 'Autonomous task length doubled in seven months, and Harbor now runs sessions in parallel and reviews its own diffs.', story_ids: [7, 3] },
-      { title: 'Rules with a date', text: 'Final guidance fixes what providers of general-purpose models must document from next August.', story_ids: [5] },
-    ],
-    story_count: 17,
-    item_count: 187,
-    updated_at: '2026-11-22T04:41:00Z',
-  },
-  {
-    day: YESTERDAY,
-    headline: 'A quiet Saturday with one retired benchmark',
-    overview: 'Little happened. The maintainers of a widely cited coding benchmark retired it as saturated and announced a successor.',
-    points: [{ title: 'A benchmark runs out', text: 'The top five models all scored above 96 percent; a harder test follows in January.', story_ids: [10] }],
-    story_count: 1,
-    item_count: 64,
-    updated_at: '2026-11-21T04:38:00Z',
-  },
+  digest(TODAY, 'A new model family, and a clearer look inside one', '2026-11-22T04:41:00Z', [
+    'Northwind Labs released [Atlas](1), its first new model generation in two years, in three sizes and with a context window of two million tokens; the largest scores 14 points above its predecessor on agentic coding. Separately, researchers at the Meridian Institute [traced a planning circuit](2) across forty layers of a deployed model, the most complete account so far of where multi-step planning lives.',
+    'The rest of the day was quieter. An evaluation group measured a [doubling of autonomous task length](7) in seven months, the [Harbor coding agent](3) now runs sessions in parallel and reviews its own diffs, [Tern 4](6) brought near-frontier multilingual quality to a single graphics card, and regulators published [final guidance](5) on what providers of general-purpose models must document from next August.',
+  ]),
+  // A digest from before summaries had links: one plain paragraph.
+  { day: YESTERDAY, headline: 'A quiet Saturday with one retired benchmark', updated_at: '2026-11-21T04:38:00Z', summary: [], overview: 'Little happened. The maintainers of a widely cited coding benchmark retired it as saturated and announced a successor.' },
 ]
 
 export const SAMPLE_REVIEW: Review = {

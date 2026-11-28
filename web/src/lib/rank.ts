@@ -17,6 +17,9 @@ export type Level = (typeof IMPACT_LEVELS)[number]['name']
 
 export const levelOf = (impact: number): Level => IMPACT_LEVELS.find((level) => impact >= level.from)?.name ?? 'minor'
 
+// As written on a story's tag.
+export const LEVEL_NAMES: Record<Level, string> = { minor: 'Minor', notable: 'Notable', major: 'Major', 'field-changing': 'Field-changing' }
+
 // What a list can be ordered by. The score is the default.
 export const RANK_KEYS = ['score', 'impact', 'fit'] as const
 export type RankKey = (typeof RANK_KEYS)[number]

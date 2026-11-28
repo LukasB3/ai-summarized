@@ -46,12 +46,6 @@ const CLOCK = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', day:
 
 const clockParts = (iso: string): Record<string, string> => Object.fromEntries(CLOCK.formatToParts(new Date(iso)).map((part) => [part.type, part.value]))
 
-// "06:58"
-export function clockTime(iso: string): string {
-  const { hour, minute } = clockParts(iso)
-  return `${hour}:${minute}`
-}
-
 // "22 Nov, 06:58"
 export function dayAndTime(iso: string): string {
   const { day, month, hour, minute } = clockParts(iso)
@@ -99,6 +93,9 @@ export interface SourceRef {
 
 export const MAX_SOURCES = 3
 
+// Where a story is read first: its first report, if that is a web address.
+export const firstSource = (story: Story): string | null => safeHref(story.links[0]?.url ?? '')
+
 // A community post (Hacker News) points at somebody else's page and keeps its
 // discussion elsewhere; an outlet's own article has its comments on its own site.
 const pointsElsewhere = (link: StoryLink): boolean => Boolean(link.discussion) && hostOf(link.discussion as string) !== hostOf(link.url)
@@ -113,7 +110,7 @@ export function sourcesOf(storyIds: number[], stories: Map<number, Story>, max =
   for (const id of storyIds) {
     const story = stories.get(id)
     const link = story?.links[0]
-    const href = link ? safeHref(link.url) : null
+    const href = story ? firstSource(story) : null
     if (!story || !link || !href || refs.some((ref) => ref.href === href)) continue
     refs.push({ href, label: pointsElsewhere(link) ? hostOf(href) : link.name, story: story.title })
     if (refs.length === max) break

@@ -61,7 +61,7 @@ export async function dayPage(day: string): Promise<DayPage | null> {
   }
   const [stories, digest, previous, next] = await Promise.all([
     db().from('stories').select(STORY_COLUMNS).eq('day', day).order('score', { ascending: false }).order('id', { ascending: true }).limit(300),
-    db().from('digests').select('day, headline, overview, points, story_count, item_count, updated_at').eq('day', day).maybeSingle(),
+    db().from('digests').select('day, headline, overview, summary, updated_at').eq('day', day).maybeSingle(),
     db().from('days').select('day').lt('day', day).order('day', { ascending: false }).limit(1),
     db().from('days').select('day').gt('day', day).order('day', { ascending: true }).limit(1),
   ])

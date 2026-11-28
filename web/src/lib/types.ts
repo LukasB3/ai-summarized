@@ -36,19 +36,27 @@ export interface Story {
   source_count: number
 }
 
+// A theme of a weekly review with the stories it rests on.
 export interface Point {
   title: string
   text: string
   story_ids: number[]
 }
 
+// A piece of a day's summary: plain text, or the words that name a development
+// together with the story they come from.
+export interface Piece {
+  text: string
+  story_id?: number
+}
+
 export interface Digest {
   day: string
   headline: string
+  // The summary as one plain text. Digests written before the summary had links have only this.
   overview: string
-  points: Point[]
-  story_count: number
-  item_count: number
+  // The summary as paragraphs of pieces; empty for those older digests.
+  summary: Piece[][]
   updated_at: string
 }
 

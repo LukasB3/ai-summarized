@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { linkTarget, outletsOf, safeHref } from '@/lib/format'
-import { headlineWeight, type Ranked } from '@/lib/rank'
+import { headlineWeight, LEVEL_NAMES, type Ranked } from '@/lib/rank'
 import { CATEGORY_NAMES } from '@/lib/types'
 import { ExternalLink } from './ExternalLink'
 import { Meter } from './Meter'
@@ -31,7 +31,12 @@ export function StoryItem({ ranked, showDay, uniform, rest }: { ranked: Ranked; 
       <h3 className="headline">{primary ? <ExternalLink href={primary}>{story.title}</ExternalLink> : story.title}</h3>
       <div className="facts">
         <span className="category">{CATEGORY_NAMES[story.category]}</span>
-        <Meter label="Impact" value={story.impact} kind="impact" note={level} />
+        {/* The impact as a word, set as a tag so it is seen before the numbers are read. */}
+        <span className="level">
+          {LEVEL_NAMES[level]}
+          <span className="sr-only"> impact</span>
+        </span>
+        <Meter label="Impact" value={story.impact} kind="impact" />
         <Meter label="Fit" value={story.fit} kind="fit" />
         <span>
           Score <b>{story.score}</b>
