@@ -16,6 +16,7 @@ import { primaryItem, writeStory } from './stages/summarise.js'
 import { triageItem } from './stages/triage.js'
 import { provenance } from './story.js'
 import type { Item } from './types.js'
+import { fillVectors, type Filled } from './vectors.js'
 
 // The daily run: collect, triage, cluster, summarise and score, rank, brief.
 // It can be started again on the same day: entries already stored are skipped,
@@ -30,6 +31,7 @@ export interface DailyStats {
   stories: { written: number; notNews: number; noAnswer: number; leftForLater: number; withArticle: number }
   briefing: 'written' | 'no stories' | 'no answer' | 'skipped'
   site: 'shows the day' | 'not confirmed' | 'not asked'
+  vectors: Filled | 'failed' | 'not asked'
 }
 
 export interface RunResult {
@@ -52,6 +54,8 @@ export interface Outside {
   profile: () => Promise<string>
   // Asks the site to re-render and reports whether it then shows the day.
   refresh: (day: string) => Promise<boolean>
+  // Has the stories without a vector given theirs.
+  vectors: () => Promise<Filled>
   now: () => Date
   log: (line: string) => void
 }
@@ -61,6 +65,7 @@ export async function runDaily(cfg: Config, db: Store, llm: Llm, outside: Partia
   const robots = new Robots(fetchOptions)
   const { collect = collectAll, article: readArticle = (url: string) => fetchArticle(url, robots, fetchOptions), profile: loadProfile = readProfile, now: clock = () => new Date(), log = console.log } = outside
   const refresh = outside.refresh ?? ((day: string) => refreshSite(cfg.SITE_URL, dailyRefresh(day), siteGet(cfg.USER_AGENT)))
+  const vectors = outside.vectors ?? (() => fillVectors(cfg.SUPABASE_URL, cfg.SUPABASE_SECRET_KEY, cfg.EMBED_FUNCTION))
   const day = berlinDay(clock())
   const runId = await db.startRun('daily', day)
   const stats: DailyStats = {
@@ -72,6 +77,7 @@ export async function runDaily(cfg: Config, db: Store, llm: Llm, outside: Partia
     stories: { written: 0, notNews: 0, noAnswer: 0, leftForLater: 0, withArticle: 0 },
     briefing: 'skipped',
     site: 'not asked',
+    vectors: 'not asked',
   }
   let status: RunResult['status'] = 'ok'
   let error: string | null = null
@@ -228,6 +234,18 @@ export async function runDaily(cfg: Config, db: Store, llm: Llm, outside: Partia
     if (today.length > 0 && cfg.SITE_URL) {
       stats.site = (await refresh(day)) ? 'shows the day' : 'not confirmed'
       log(`site ${stats.site}`)
+    }
+
+    // 7. Vectors for the search by meaning. Without them a story is still
+    // found by its words, so a failure here is noted and the next run tries again.
+    if (cfg.EMBED_FUNCTION) {
+      try {
+        stats.vectors = await vectors()
+        log(`vectors written=${stats.vectors.done} left=${stats.vectors.left ?? 'unknown'}`)
+      } catch (problem) {
+        stats.vectors = 'failed'
+        log(`vectors failed: ${problem instanceof Error ? problem.message.slice(0, 300) : 'unknown error'}`)
+      }
     }
 
     await db.prune()
