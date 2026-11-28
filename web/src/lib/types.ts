@@ -32,8 +32,6 @@ export interface Story {
   fit: number
   coverage: number
   score: number
-  score_reason: string
-  major: boolean
   links: StoryLink[]
   source_count: number
 }
