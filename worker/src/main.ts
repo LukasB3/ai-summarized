@@ -1,18 +1,22 @@
+import { runBrief } from './brief.js'
 import { collectAll, isFresh } from './collect/index.js'
 import { loadConfig, loadTuning } from './config.js'
 import { runDaily } from './daily.js'
+import { isDay } from './day.js'
 import { connect } from './db.js'
 import { createClient, Llm } from './llm.js'
 import { SOURCES } from './sources.js'
 import { runWeekly } from './weekly.js'
 
-// Usage: node dist/main.js <daily | weekly | collect [source-id ...]>
-//   daily    the full daily run
-//   weekly   the weekly review
-//   collect  read the sources and print what they hold; touches neither the
-//            database nor the model, so it costs nothing
+// Usage: node dist/main.js <daily | weekly [day] | brief <day> | collect [source-id ...]>
+//   daily         the full daily run
+//   weekly [day]  the weekly review of this week, or of the week that contains the day
+//   brief <day>   write the briefing of a day (YYYY-MM-DD) again from its stored
+//                 stories; one model call
+//   collect       read the sources and print what they hold; touches neither the
+//                 database nor the model, so it costs nothing
 
-const USAGE = 'usage: main.js <daily | weekly | collect [source-id ...]>'
+const USAGE = 'usage: main.js <daily | weekly [YYYY-MM-DD] | brief <YYYY-MM-DD> | collect [source-id ...]>'
 
 async function collectOnly(ids: string[]): Promise<number> {
   const tuning = loadTuning()
@@ -44,14 +48,20 @@ async function collectOnly(ids: string[]): Promise<number> {
 async function main(): Promise<number> {
   const [command, ...rest] = process.argv.slice(2)
   if (command === 'collect') return collectOnly(rest)
-  if (command !== 'daily' && command !== 'weekly') {
+  const day = rest[0]
+  // daily takes nothing, weekly may take a day, brief needs one.
+  const wellFormed =
+    (command === 'daily' && rest.length === 0) ||
+    (command === 'weekly' && (rest.length === 0 || (rest.length === 1 && isDay(day ?? '')))) ||
+    (command === 'brief' && rest.length === 1 && isDay(day ?? ''))
+  if (!wellFormed) {
     console.error(USAGE)
     return 2
   }
   const cfg = loadConfig()
   const db = connect(cfg.SUPABASE_URL, cfg.SUPABASE_SECRET_KEY)
   const llm = new Llm(createClient(cfg.ANTHROPIC_API_KEY), cfg.RUN_BUDGET_USD)
-  const result = command === 'daily' ? await runDaily(cfg, db, llm) : await runWeekly(cfg, db, llm)
+  const result = command === 'daily' ? await runDaily(cfg, db, llm) : command === 'weekly' ? await runWeekly(cfg, db, llm, day ? { day } : {}) : await runBrief(cfg, db, llm, day as string)
   return result.status === 'failed' ? 1 : 0
 }
 

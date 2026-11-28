@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { isFresh } from '../src/collect/index.js'
-import { addDays, berlinDay, isoWeek } from '../src/day.js'
+import { addDays, berlinDay, isDay, isoWeek } from '../src/day.js'
 import { isPrivateAddress } from '../src/http.js'
-import { coverageBonus, finalScore } from '../src/rank.js'
+import { coverageBonus, finalScore, impactLevel } from '../src/rank.js'
 import { isAllowed, parseRobots } from '../src/robots.js'
 import { provenance } from '../src/story.js'
 import type { Source } from '../src/sources.js'
@@ -64,6 +64,10 @@ describe('days and weeks', () => {
   it('adds days across months and years', () => {
     expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
     expect(addDays('2026-03-01', -1)).toBe('2026-02-28')
+  })
+  it('tells a real day from something else', () => {
+    expect(isDay('2026-11-22')).toBe(true)
+    for (const bad of ['2026-02-30', '2026-13-01', '2026-11-2', '2026-W47', 'today', '']) expect(isDay(bad)).toBe(false)
   })
   it('finds the ISO week', () => {
     expect(isoWeek('2026-11-22')).toEqual({ week: '2026-W47', start: '2026-11-16', end: '2026-11-22' })
@@ -136,6 +140,9 @@ describe('ranking', () => {
   it('never exceeds 10', () => {
     const many = Array.from({ length: 40 }, (_, index) => outlet(`s${index}`, 1))
     expect(coverageBonus([...many, outlet('hn', 0, 900)])).toBe(10)
+  })
+  it('names impact at the steps the scoring prompt uses', () => {
+    expect([0, 39, 40, 69, 70, 89, 90, 100].map(impactLevel)).toEqual(['minor', 'minor', 'notable', 'notable', 'major', 'major', 'field-changing', 'field-changing'])
   })
   it('weighs impact above fit and stays within 0 to 100', () => {
     const weights = { impact: 0.6, fit: 0.4 }

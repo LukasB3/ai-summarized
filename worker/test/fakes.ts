@@ -40,7 +40,7 @@ export class MemoryStore implements Store {
   items: StoredItem[] = []
   stories: StoredStory[] = []
   digests = new Map<string, { headline: string; overview: string; points: unknown[]; story_count: number; item_count: number }>()
-  reviews = new Map<string, { headline: string; watch: string; story_count: number }>()
+  reviews = new Map<string, { headline: string; overview: string; themes: unknown[]; watch: string; story_count: number }>()
   runs: ({ id: number; kind: string; day: string } & Partial<RunOutcome>)[] = []
   sources = new Map<string, { id: string; last_ok_at: string | null; last_error_at: string | null; failures: number; enabled: boolean; last_error: string | null }>()
   pruned = 0
@@ -136,8 +136,15 @@ export class MemoryStore implements Store {
     this.digests.set(day, { ...briefing, story_count: counts.stories, item_count: counts.items })
   }
 
-  async saveReview(week: { week: string }, review: { headline: string; watch: string }, storyCount: number) {
-    this.reviews.set(week.week, { headline: review.headline, watch: review.watch, story_count: storyCount })
+  async updateDigestText(day: string, briefing: { headline: string; overview: string; points: unknown[] }) {
+    const digest = this.digests.get(day)
+    if (!digest) return false
+    this.digests.set(day, { ...digest, ...briefing })
+    return true
+  }
+
+  async saveReview(week: { week: string }, review: { headline: string; overview: string; points: unknown[]; watch: string }, storyCount: number) {
+    this.reviews.set(week.week, { headline: review.headline, overview: review.overview, themes: review.points, watch: review.watch, story_count: storyCount })
   }
 
   async startRun(kind: 'daily' | 'weekly', day: string) {

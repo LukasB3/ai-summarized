@@ -6,14 +6,14 @@ import { BudgetExceeded, type Llm } from './llm.js'
 import { refreshSite, siteGet, weeklyRefresh } from './site.js'
 import { MAX_STORIES_IN_REVIEW, writeReview } from './stages/briefing.js'
 
-// The weekly review: one text about the week (Monday to Sunday) that contains
-// today, written from that week's highest-ranked stories.
-
-// Below this there is no week to review.
-const MIN_STORIES = 5
+// The weekly review: one text about a week (Monday to Sunday), written from
+// that week's highest-ranked stories. The week is the one that contains today,
+// or the one that contains `day` when the review of another week is wanted.
+// Any week with a story gets a review: a quiet week is still a week.
 
 export interface WeeklyOutside {
   now: Date
+  day: string
   log: (line: string) => void
   refresh: (week: string) => Promise<boolean>
 }
@@ -21,9 +21,9 @@ export interface WeeklyOutside {
 export async function runWeekly(cfg: Config, db: Store, llm: Llm, outside: Partial<WeeklyOutside> = {}): Promise<RunResult> {
   const { now = new Date(), log = console.log } = outside
   const refresh = outside.refresh ?? ((week: string) => refreshSite(cfg.SITE_URL, weeklyRefresh(week), siteGet(cfg.USER_AGENT)))
-  const day = berlinDay(now)
-  const week = isoWeek(day)
-  const runId = await db.startRun('weekly', day)
+  const today = berlinDay(now)
+  const week = isoWeek(outside.day ?? today)
+  const runId = await db.startRun('weekly', today)
   let status: RunResult['status'] = 'ok'
   let error: string | null = null
   let outcome = 'skipped'
@@ -33,8 +33,8 @@ export async function runWeekly(cfg: Config, db: Store, llm: Llm, outside: Parti
   try {
     const stories = await db.storiesBetween(week.start, week.end, MAX_STORIES_IN_REVIEW)
     storyCount = stories.length
-    if (stories.length < MIN_STORIES) {
-      outcome = 'too few stories'
+    if (stories.length === 0) {
+      outcome = 'no stories'
     } else {
       const review = await writeReview(llm.ask, cfg.BRIEFING_MODEL, stories)
       if (review) {

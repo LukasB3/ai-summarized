@@ -10,7 +10,19 @@ export interface Outlet {
   points: number
 }
 
-export const MAJOR_IMPACT = 85
+// Impact as a word. The steps are the anchors the scoring prompt gives the
+// model (stages/summarise.ts), and the site shows the same words from the same
+// steps (web/src/lib/rank.ts): the two lists must agree.
+export const IMPACT_LEVELS = [
+  { from: 90, name: 'field-changing' },
+  { from: 70, name: 'major' },
+  { from: 40, name: 'notable' },
+  { from: 0, name: 'minor' },
+] as const
+
+export type ImpactLevel = (typeof IMPACT_LEVELS)[number]['name']
+
+export const impactLevel = (impact: number): ImpactLevel => IMPACT_LEVELS.find((level) => impact >= level.from)?.name ?? 'minor'
 
 const clampInt = (value: number, low: number, high: number): number => Math.min(high, Math.max(low, Math.round(value)))
 
