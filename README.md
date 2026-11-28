@@ -79,7 +79,7 @@ A headline's weight follows its impact score and its size the impact's name, so 
 
 A week's page lists the stories it is remembered for: a score of 70 or more or major impact, at least five, at most ten.
 
-The search (`supabase/migrations/0003_search.sql`) takes a question as well as keywords: words that say nothing about a topic are left out, a story ranks by how much of the rest it covers, rare words weigh more, and a word that matches nothing is tried as the beginning of a word. Quotes and a minus work as usual.
+The search (`supabase/migrations/0003_search.sql`, `0004_search_unknown_words.sql`) takes a question as well as keywords: words that say nothing about a topic are left out, a story ranks by how much of the rest it covers, rare words weigh more, and a word that matches nothing is tried as the beginning of a word. A word no story contains counts against every story, and a story must cover a quarter of the question to be listed. Quotes and a minus work as usual.
 
 ```bash
 cd web

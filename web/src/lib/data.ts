@@ -140,7 +140,7 @@ export async function search(query: string): Promise<Story[]> {
     const hits = (story: Story): number => words.filter((word) => `${story.title} ${story.summary} ${story.tags.join(' ')}`.toLowerCase().includes(word)).length
     return SAMPLE_STORIES.filter((story) => hits(story) > 0).sort((a, b) => hits(b) - hits(a) || byScore(a, b))
   }
-  // The function (supabase/migrations/0003_search.sql) orders by how much of the question a story covers.
+  // The function (supabase/migrations/0003_search.sql and 0004) orders by how much of the question a story covers.
   return must(await db().rpc('search_stories', { q, max_results: MAX_RESULTS }), 'the search results') as Story[]
 }
 
