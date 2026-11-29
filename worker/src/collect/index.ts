@@ -2,7 +2,7 @@ import { parseFeed, type RawItem } from '../feeds.js'
 import { fetchOk } from '../http.js'
 import { pool } from '../pool.js'
 import type { Source } from '../sources.js'
-import { HN_QUERIES, hnQueryUrl, parseAnthropicNews, parseHfPapers, parseHnHits } from './special.js'
+import { HN_QUERIES, hnQueryUrl, parseAnthropicPage, parseHfPapers, parseHnHits } from './special.js'
 
 // Fetches every source. A source that fails is reported with its error and
 // never stops the others.
@@ -36,7 +36,7 @@ async function collectOne(source: Source, options: CollectOptions): Promise<RawI
     }
     case 'anthropic_news': {
       const { text } = await fetchOk(source.url, { userAgent, accept: 'text/html' })
-      const items = parseAnthropicNews(text, source.url)
+      const items = parseAnthropicPage(text, source.url)
       if (items.length === 0) throw new Error('no entries found on the page')
       return items
     }

@@ -5,10 +5,12 @@ import { isPrivateAddress } from '../src/http.js'
 import { coverageBonus, finalScore, impactLevel } from '../src/rank.js'
 import { isAllowed, parseRobots } from '../src/robots.js'
 import { provenance } from '../src/story.js'
-import type { Source } from '../src/sources.js'
+import { publisherOf, SOURCES, type Source } from '../src/sources.js'
 import { clip, decodeEntities, fenced, plainText } from '../src/text.js'
 import type { Item } from '../src/types.js'
 import { canonicalUrl, urlKey } from '../src/url.js'
+
+const safeSite = (address: string): boolean => /^https:\/\/[a-z0-9.-]+(\/|$)/.test(address)
 
 describe('canonicalUrl', () => {
   it('drops tracking parameters, fragments and a trailing slash', () => {
@@ -23,6 +25,34 @@ describe('canonicalUrl', () => {
     for (const bad of ['javascript:alert(1)', 'mailto:a@b.c', 'ftp://example.com/x', 'https://user:pw@example.com/', 'not a url', '']) {
       expect(canonicalUrl(bad)).toBeNull()
     }
+  })
+  it('gives every version of an arXiv paper one address', () => {
+    expect(canonicalUrl('https://arxiv.org/abs/2611.25170v2')).toBe('https://arxiv.org/abs/2611.25170')
+    expect(canonicalUrl('http://www.arxiv.org/pdf/hep-th/9901001v12')).toBe('http://www.arxiv.org/pdf/hep-th/9901001')
+    expect(canonicalUrl('https://arxiv.org/abs/2611.25170')).toBe('https://arxiv.org/abs/2611.25170')
+    // Elsewhere an address may end like a version and mean something else.
+    expect(canonicalUrl('https://example.com/abs/release-v2')).toBe('https://example.com/abs/release-v2')
+  })
+})
+
+describe('the list of sources', () => {
+  it('has no id and no address twice', () => {
+    expect(new Set(SOURCES.map((source) => source.id)).size).toBe(SOURCES.length)
+    expect(new Set(SOURCES.map((source) => source.url)).size).toBe(SOURCES.length)
+  })
+  it('holds addresses the worker may fetch', () => {
+    for (const source of SOURCES) {
+      expect(canonicalUrl(source.url), source.id).not.toBeNull()
+      expect(source.url.startsWith('https://'), source.id).toBe(true)
+      expect(safeSite(source.siteUrl), source.id).toBe(true)
+    }
+  })
+  it('names a publisher only where several sources share it', () => {
+    const shared = new Map<string, number>()
+    for (const source of SOURCES) if (source.publisher) shared.set(source.publisher, (shared.get(source.publisher) ?? 0) + 1)
+    for (const [publisher, count] of shared) expect(count, publisher).toBeGreaterThan(1)
+    expect(publisherOf(SOURCES.find((source) => source.id === 'claude-blog') as Source)).toBe('anthropic')
+    expect(publisherOf(SOURCES.find((source) => source.id === 'mistral') as Source)).toBe('mistral')
   })
 })
 
@@ -126,7 +156,7 @@ describe('freshness', () => {
 })
 
 describe('ranking', () => {
-  const outlet = (sourceId: string, weight: number, points = 0) => ({ sourceId, category: 'press' as const, weight, points })
+  const outlet = (sourceId: string, weight: number, points = 0, publisher = sourceId) => ({ sourceId, publisher, category: 'press' as const, weight, points })
   it('gives nothing for a single outlet and more for each doubling', () => {
     expect(coverageBonus([outlet('a', 1)])).toBe(0)
     expect(coverageBonus([outlet('a', 1), outlet('b', 1)])).toBe(3)
@@ -136,6 +166,12 @@ describe('ranking', () => {
     expect(coverageBonus([outlet('a', 1), outlet('a', 1)])).toBe(0)
     expect(coverageBonus([outlet('a', 1), outlet('hn', 0, 650)])).toBe(3)
     expect(coverageBonus([outlet('hn', 0, 120)])).toBe(1)
+  })
+  it('counts the channels of one company as one outlet, with the highest of their weights', () => {
+    const ownChannels = [outlet('lab-news', 1, 0, 'lab'), outlet('lab-blog', 1, 0, 'lab'), outlet('lab-releases', 0.5, 0, 'lab')]
+    expect(coverageBonus(ownChannels)).toBe(0)
+    expect(coverageBonus([...ownChannels, outlet('press', 1)])).toBe(3)
+    expect(coverageBonus([outlet('lab-releases', 0.5, 0, 'lab'), outlet('lab-news', 1, 0, 'lab'), outlet('press', 1)])).toBe(3)
   })
   it('never exceeds 10', () => {
     const many = Array.from({ length: 40 }, (_, index) => outlet(`s${index}`, 1))
@@ -176,5 +212,17 @@ describe('provenance', () => {
     expect(result.sourceCount).toBe(3)
     // Two outlets of weight 1 give 3, and 320 points on Hacker News add 2.
     expect(result.coverage).toBe(5)
+  })
+  it('lists both channels of a company and counts them as one outlet', () => {
+    const own: Record<string, Source> = {
+      ...sources,
+      codex: { id: 'codex', name: 'Codex releases', kind: 'feed', url: '', siteUrl: '', category: 'releases', weight: 0.5, publisher: 'openai' },
+      openai: { ...(sources.openai as Source), publisher: 'openai' },
+    }
+    const twice = [item(1, 'openai', 'https://openai.com/x'), item(2, 'codex', 'https://github.com/openai/codex/releases/1')]
+    const alone = provenance(twice, (entry) => own[entry.source_id] as Source)
+    expect(alone).toMatchObject({ sourceCount: 2, coverage: 0 })
+    expect(alone.links.map((link) => link.source)).toEqual(['openai', 'codex'])
+    expect(provenance([...twice, item(3, 'verge', 'https://theverge.com/x')], (entry) => own[entry.source_id] as Source).coverage).toBe(3)
   })
 })

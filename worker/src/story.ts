@@ -1,5 +1,5 @@
 import { coverageBonus, type Outlet } from './rank.js'
-import type { Source } from './sources.js'
+import { publisherOf, type Source } from './sources.js'
 import type { Item, StoryLink } from './types.js'
 
 // What a story shows about where it comes from, derived from its entries.
@@ -19,7 +19,7 @@ export function provenance(items: Item[], sourceOf: (item: Item) => Source): Pro
   const outlets: Outlet[] = []
   for (const item of sorted) {
     const source = sourceOf(item)
-    outlets.push({ sourceId: source.id, category: source.category, weight: source.weight, points: item.points ?? 0 })
+    outlets.push({ sourceId: source.id, publisher: publisherOf(source), category: source.category, weight: source.weight, points: item.points ?? 0 })
     const key = `${source.id} ${item.url}`
     if (seen.has(key)) continue
     seen.add(key)

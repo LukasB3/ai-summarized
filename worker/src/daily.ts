@@ -98,7 +98,7 @@ export async function runDaily(cfg: Config, db: Store, llm: Llm, outside: Partia
         continue
       }
       stats.sources.ok++
-      const fresh = items.filter((item) => isFresh(item, now, cfg.MAX_AGE_HOURS, Boolean(known.get(source.id)?.last_ok_at)))
+      const fresh = items.filter((item) => isFresh(item, now, source.maxAgeHours ?? cfg.MAX_AGE_HOURS, Boolean(known.get(source.id)?.last_ok_at)))
       stats.items.seen += items.length
       stats.items.fresh += fresh.length
       stats.items.added += await db.insertItems(source, fresh)
