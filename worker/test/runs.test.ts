@@ -60,7 +60,7 @@ function answers(overrides: Partial<Record<Call['stage'], (call: Call) => Reply>
       case 'briefing':
         return { headline: 'A new model family', summary: [[{ text: 'OpenAI released ', story: null }, { text: 'Model X', story: 1 }, { text: '. Nothing else: ', story: null }, { text: 'no such story', story: 99 }, { text: '.', story: null }]] }
       case 'review':
-        return { headline: 'The week', overview: 'It was a week.', themes: [{ title: 'Models', text: 'Several.', stories: [1, 2] }], watch: 'Next week.' }
+        return { headline: 'The week', summary: [[{ text: 'It was the week of ', story: null }, { text: 'Story 2', story: 2 }, { text: '.', story: null }]] }
     }
   }
 }
@@ -336,7 +336,13 @@ describe('the weekly review', () => {
 
     expect(result.status).toBe('ok')
     // Story 6 is from the Sunday before and is not part of this week.
-    expect(store.reviews.get('2026-W47')).toMatchObject({ headline: 'The week', watch: 'Next week.', story_count: 5 })
+    expect(store.reviews.get('2026-W47')).toMatchObject({
+      headline: 'The week',
+      overview: 'It was the week of Story 2.',
+      // The second story of the listing is story 2: the best five by score are 1 to 5.
+      summary: [[{ text: 'It was the week of ' }, { text: 'Story 2', story_id: 2 }, { text: '.' }]],
+      story_count: 5,
+    })
     expect(claude.calls).toHaveLength(1)
     expect(claude.calls[0]?.model).toBe('claude-opus-5-5')
   })
@@ -369,20 +375,15 @@ describe('the weekly review', () => {
     expect(store.reviews.get('2026-W46')).toMatchObject({ story_count: 2 })
   })
 
-  it('keeps five themes of three stories each and does not cut a text of the length asked for', async () => {
+  it('does not cut a summary of the length asked for, and shows the model each story with its day', async () => {
     const store = new MemoryStore()
     store.stories = [1, 2, 3, 4, 5, 6].map((id) => story(id, '2026-11-18'))
-    const overview = words(180)
-    const text = words(100)
-    const themes = [1, 2, 3, 4, 5, 6, 7].map((n) => ({ title: `Theme ${n}`, text, stories: [1, 2, 3, 4, 5] }))
-    const claude = fakeClaude(answers({ review: () => ({ headline: 'The week', overview, themes, watch: 'Next week.' }) }))
+    const paragraphs = [words(120), words(120)]
+    const claude = fakeClaude(answers({ review: () => ({ headline: 'The week', summary: paragraphs.map((text) => [{ text, story: null }]) }) }))
     const cfg = config()
     await runWeekly(cfg, store, new Llm(claude.client, cfg.RUN_BUDGET_USD, () => {}), { now: NOW, log: () => {} })
 
-    const review = store.reviews.get('2026-W47')
-    expect(review?.overview).toBe(overview)
-    expect(review?.themes).toHaveLength(5)
-    expect(review?.themes[0]).toEqual({ title: 'Theme 1', text, story_ids: [1, 2, 3] })
+    expect(store.reviews.get('2026-W47')?.summary).toEqual(paragraphs.map((text) => [{ text }]))
     // The model reads each story's impact as a word and the day it ran.
     expect(claude.calls[0]?.user).toContain('[1] (2026-11-18, models, notable impact, 1 source) Story 1')
   })
@@ -405,7 +406,7 @@ describe('refreshing the site after a run', () => {
     })
 
     expect(await refreshSite('https://site.example', dailyRefresh('2026-11-23'), get, wait)).toBe(true)
-    expect(asked.slice(0, 5).sort()).toEqual(['https://site.example/', 'https://site.example/archive', 'https://site.example/d/2026-11-23', 'https://site.example/sitemap.xml', 'https://site.example/sources'])
+    expect(asked.slice(0, 6).sort()).toEqual(['https://site.example/', 'https://site.example/archive', 'https://site.example/d/2026-11-23', 'https://site.example/sitemap.xml', 'https://site.example/sources', 'https://site.example/weeks'])
     // One look in the first round, then three more until the new day shows.
     expect(waits).toEqual([8000, 8000, 60_000])
   })

@@ -54,7 +54,8 @@ export const siteGet = (userAgent: string): Get => async (url) => {
 }
 
 export const dailyRefresh = (day: string): Refresh => ({
-  paths: ['/', `/d/${day}`, '/archive', '/sources', '/sitemap.xml'],
+  // The list of weeks counts the stories of the running week.
+  paths: ['/', `/d/${day}`, '/archive', '/weeks', '/sources', '/sitemap.xml'],
   check: { path: '/', contains: `datetime="${day}"` },
 })
 
