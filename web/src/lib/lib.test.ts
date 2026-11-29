@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { berlinDay, berlinOffset, clock, count, counted, dayAndTime, excerpt, firstSource, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, numericDay, outletsOf, safeHref, weekday, weekName, weekRange } from './format'
+import { berlinDay, clock, count, counted, dayAndTime, excerpt, firstSource, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, numericDay, outletsOf, safeHref, weekday, weekName, weekRange } from './format'
 import { LEVEL_CELLS, LEVEL_RANGE, levelCounts, levelOf, opensAtFirst, rankBy, shownAtFirst, weekTop } from './rank'
 import type { Story, StoryLink } from './types'
 
@@ -115,8 +115,6 @@ test('the masthead sets the date in numbers, the time as a Central European cloc
   assert.equal(weekday('2026-11-26'), 'Thursday')
   assert.equal(clock('2026-11-26T05:57:14.61+00:00'), '06:57')
   assert.equal(clock('2026-07-01T04:58:00Z'), '06:58')
-  assert.equal(berlinOffset('2026-11-26T05:57:14.61+00:00'), 'UTC+1')
-  assert.equal(berlinOffset('2026-07-01T04:58:00Z'), 'UTC+2')
   assert.equal(count(3307), '3,307')
   assert.equal(counted(1, 'story', 'stories'), '1 story')
   assert.equal(counted(3307, 'entry', 'entries'), '3,307 entries')

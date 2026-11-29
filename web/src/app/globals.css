@@ -6,7 +6,9 @@
    four levels of impact. Nothing else is coloured, nothing is rounded, nothing
    casts a shadow. Frame labels are set in lowercase by this sheet; the words in
    the page keep their spelling.
-   In the dark the ground and the ink trade places; the frame and the code stay.
+   In the dark the ground and the ink trade places; the frame and the code stay,
+   with two adjustments: violet is lifted so it reaches 3:1 on the dark ground,
+   and silver is lowered so that minor is not the brightest cell on the page.
    Text reaches 4.5:1 on its ground in both; a level is never told by colour
    alone, its name stands beside it. */
 :root {
@@ -68,7 +70,7 @@
     font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    scroll-padding-top: 1.5rem;
+    scroll-padding-top: 3rem;
     scrollbar-color: var(--grey) var(--ground);
   }
 
@@ -107,6 +109,10 @@
 
   input {
     caret-color: var(--frame);
+  }
+
+  abbr {
+    text-decoration: none;
   }
 
 }
@@ -204,7 +210,8 @@
   .band-facts {
     display: flex;
     flex-wrap: wrap;
-    gap: 0 0.5rem;
+    gap: 0 1.125rem;
+    overflow-x: clip;
     margin-top: 0.625rem;
     font-size: 0.9375rem;
     font-weight: 600;
@@ -212,9 +219,18 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .band-facts > li:not(:last-child)::after {
+  /* A dot stands before each item, in the gap. Where a line begins it falls
+     outside the list and is cut off, so no line starts or ends with one. */
+  .band-facts > li,
+  .facts > span:not(.state) {
+    position: relative;
+  }
+
+  .band-facts > li::before,
+  .facts > span:not(.state)::before {
     content: '·';
-    margin-left: 0.5rem;
+    position: absolute;
+    left: -0.6875rem;
   }
 
   .band-text {
@@ -227,9 +243,9 @@
   /* The key to the code: the four levels as their blocks, with where each begins. */
   .key {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, auto));
-    gap: 0.75rem 1.75rem;
-    justify-content: start;
+    grid-template-columns: repeat(4, auto);
+    gap: 0 0.875rem;
+    justify-content: space-between;
     font-size: 0.8125rem;
     line-height: 1.25;
   }
@@ -271,10 +287,23 @@
     }
   }
 
+  /* On a phone the key's cells are smaller than a row's, so four blocks stand in one line. */
+  @media (max-width: 39.99rem) {
+    .key {
+      --cell: 0.75rem;
+      --cell-gap: 0.125rem;
+      font-size: 0.75rem;
+    }
+
+    .key .level-name {
+      font-size: 0.75rem;
+    }
+  }
+
   @media (min-width: 40rem) {
     .key {
-      grid-template-columns: repeat(4, minmax(0, auto));
-      row-gap: 0;
+      justify-content: start;
+      column-gap: 1.375rem;
     }
   }
 
@@ -322,10 +351,42 @@
 
   /* --- the strip: the day as one cell per story, in the order of the list --- */
 
+  /* It stays at the top of the screen while the list runs, so that what a
+     reader changes in the list is seen in it, on a phone as well. */
+  .strip-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ground);
+  }
+
+  .strip-bar > .sheet {
+    position: relative;
+  }
+
   .strip {
     display: flex;
     gap: 2px;
-    padding-top: 0.625rem;
+    padding-block: 0.625rem 0.5rem;
+  }
+
+  .readout {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    max-width: 100%;
+    padding: 0.0625rem 0.5rem 0.125rem 0;
+    background: var(--ground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .readout b {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
   }
 
   /* A cell is never wider than this, so a short day draws a short strip: its
@@ -358,8 +419,11 @@
     background: var(--field);
   }
 
+  /* A story the chosen category leaves out: an empty cell, like the empty cells of a level. */
   .strip a[data-off] {
-    opacity: 0.22;
+    background: var(--ground);
+    outline: 1px solid var(--rule);
+    outline-offset: -1px;
   }
 
   .strip a:hover,
@@ -426,11 +490,11 @@
     }
   }
 
-  /* On a screen tall enough to hold it, the briefing stays while the list runs. */
-  @media (min-width: 64rem) and (min-height: 56rem) {
-    .brief {
+  /* While all of it fits on the screen, the briefing stays beside the running list (StoryList measures). */
+  @media (min-width: 64rem) {
+    .brief[data-sticks] {
       position: sticky;
-      top: 1.5rem;
+      top: 3rem;
     }
   }
 
@@ -530,7 +594,13 @@
     gap: 0.4375rem 0.625rem;
     padding-block: 0.8125rem 0.75rem;
     border-top: 1px solid var(--rule);
-    scroll-margin-top: 1rem;
+    scroll-margin-top: 2.25rem;
+  }
+
+  /* The row whose cell in the strip is pointed at. */
+  .row[data-active] .title a {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
   }
 
   .row > .no {
@@ -614,7 +684,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0 0.4375rem;
+    gap: 0 1rem;
+    overflow-x: clip;
     margin-top: 0.25rem;
     font-size: 0.875rem;
     font-weight: 500;
@@ -629,13 +700,11 @@
     display: none;
   }
 
-  .facts > span:not(.state)::after {
-    content: '·';
-    margin-left: 0.4375rem;
-  }
-
-  .facts > span:nth-last-child(2)::after {
-    content: none;
+  /* The number the list is ranked by. */
+  .facts > span[data-ruling] {
+    color: var(--ink);
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
   }
 
   .facts b {

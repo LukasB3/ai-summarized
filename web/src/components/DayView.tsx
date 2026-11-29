@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { DayPage } from '@/lib/data'
-import { berlinOffset, clock, count, counted, longDay, mediumDay, numericDay, weekday } from '@/lib/format'
+import { clock, count, counted, longDay, mediumDay, numericDay, weekday } from '@/lib/format'
 import { RUN_TIME } from '@/lib/site'
 import { Band } from './Band'
 import { LevelKey } from './LevelBlock'
@@ -39,7 +39,7 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
           {run && (
             <>
               <li>
-                Issued {clock(run.finished_at)} Berlin ({berlinOffset(run.finished_at)})
+                Issued {clock(run.finished_at)} <abbr title="Central European Time">CET</abbr>
               </li>
               <li>
                 {counted(run.sources_read, 'source', 'sources')} read{run.sources_failed > 0 && `, ${count(run.sources_failed)} failed`}

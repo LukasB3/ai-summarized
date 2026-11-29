@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import { linkTarget, outletsOf, safeHref } from '@/lib/format'
-import type { Ranked } from '@/lib/rank'
+import type { Ranked, RankKey } from '@/lib/rank'
 import { CATEGORY_NAMES } from '@/lib/types'
 import { ExternalLink } from './ExternalLink'
 import { LevelBlock } from './LevelBlock'
@@ -15,7 +15,9 @@ const MAX_OUTLETS = 8
 //   rest      marks a story beyond the first ones of a long day (see StoryList)
 //   open      whether the rest is shown
 //   onToggle  told when the reader opens or closes it
-//   onPoint   told when the pointer enters or leaves the row
+//   onPoint   told when the pointer or the keyboard's focus enters or leaves the row
+//   by        the number the list is ranked by, which is marked in the line of facts
+//   active    the row's cell in the strip is pointed at
 // No hooks here, and a handler is only attached when one is given: the day's
 // list renders this in the browser, the search on the server.
 export function StoryItem({
@@ -25,6 +27,8 @@ export function StoryItem({
   open,
   onToggle,
   onPoint,
+  by,
+  active,
 }: {
   ranked: Ranked
   showDay?: string
@@ -32,6 +36,8 @@ export function StoryItem({
   open?: boolean
   onToggle?: (open: boolean) => void
   onPoint?: (pointed: boolean) => void
+  by?: RankKey
+  active?: boolean
 }) {
   const { story, rank, level } = ranked
   const primary = safeHref(story.links[0]?.url ?? '')
@@ -47,9 +53,12 @@ export function StoryItem({
       className="row"
       data-level={level}
       data-rest={rest ? '' : undefined}
+      data-active={active ? '' : undefined}
       style={style}
       onPointerEnter={onPoint ? () => onPoint(true) : undefined}
       onPointerLeave={onPoint ? () => onPoint(false) : undefined}
+      onFocus={onPoint ? () => onPoint(true) : undefined}
+      onBlur={onPoint ? () => onPoint(false) : undefined}
     >
       <LevelBlock level={level} />
       <span className="no">
@@ -61,13 +70,13 @@ export function StoryItem({
         <details className="more" open={open} onToggle={onToggle ? (event) => onToggle(event.currentTarget.open) : undefined}>
           <summary className="facts">
             <span>{CATEGORY_NAMES[story.category]}</span>
-            <span>
+            <span data-ruling={by === 'impact' ? '' : undefined}>
               Impact <b>{story.impact}</b>
             </span>
-            <span>
+            <span data-ruling={by === 'fit' ? '' : undefined}>
               Fit <b>{story.fit}</b>
             </span>
-            <span>
+            <span data-ruling={by === 'score' ? '' : undefined}>
               Score <b>{story.score}</b>
             </span>
             {named[0] && (

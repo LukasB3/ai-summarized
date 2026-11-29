@@ -64,10 +64,6 @@ export function clock(iso: string): string {
   return `${hour}:${minute}`
 }
 
-// "UTC+1" in winter, "UTC+2" in summer: where Berlin's clock stands at that moment
-const OFFSET = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', timeZoneName: 'shortOffset' })
-export const berlinOffset = (iso: string): string => (OFFSET.formatToParts(new Date(iso)).find((part) => part.type === 'timeZoneName')?.value ?? 'GMT+1').replace('GMT', 'UTC')
-
 // "3,307"
 export const count = (value: number): string => COUNT.format(value)
 

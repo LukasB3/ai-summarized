@@ -26,13 +26,10 @@ const ASCENDING: Level[] = ['minor', 'notable', 'major', 'field-changing']
 export function LevelKey() {
   return (
     <ul className="key" aria-label="The four levels of impact">
-      {ASCENDING.map((level, index) => (
+      {ASCENDING.map((level) => (
         <li key={level}>
           <LevelBlock level={level} />
-          <span className="range">
-            {index === 0 && 'impact '}
-            {LEVEL_RANGE[level]}
-          </span>
+          <span className="range">{LEVEL_RANGE[level]}</span>
         </li>
       ))}
     </ul>

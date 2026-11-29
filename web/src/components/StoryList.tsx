@@ -1,6 +1,6 @@
 'use client'
 
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { mediumDay } from '@/lib/format'
 import { LEVEL_NAMES, levelCounts, levelOf, opensAtFirst, RANK_KEYS, RANK_NAMES, rankBy, shownAtFirst, type RankKey } from '@/lib/rank'
@@ -45,6 +45,23 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set(stories.filter((story) => opensAtFirst(levelOf(story.impact))).map((story) => story.id)))
   const [wanted, setWanted] = useState<number | null>(null)
   const [pointed, setPointed] = useState<number | null>(null)
+  // The briefing stays in view beside the list only while all of it fits on the screen.
+  const brief = useRef<HTMLElement>(null)
+  const [sticks, setSticks] = useState(false)
+
+  useEffect(() => {
+    const element = brief.current
+    if (!element) return
+    const measure = () => setSticks(element.offsetHeight <= window.innerHeight - 72)
+    measure()
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(element)
+    window.addEventListener('resize', measure)
+    return () => {
+      watcher.disconnect()
+      window.removeEventListener('resize', measure)
+    }
+  }, [])
 
   const setOne = (id: number, isOpen: boolean) =>
     setOpened((before) => {
@@ -95,13 +112,16 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
   const first = category === 'all' && !unfolded ? shownAtFirst(ranked.length) : ranked.length
   const folded = first < ranked.length
 
+  const pointedEntry = pointed === null ? undefined : all.find((entry) => entry.story.id === pointed)
+
   const levels = levelCounts(stories.map((story) => story.impact))
     .map(({ level, count }) => `${count} ${LEVEL_NAMES[level].toLowerCase()}`)
     .join(', ')
 
   return (
     <>
-      <div className="sheet">
+      <div className="strip-bar">
+        <div className="sheet">
         {/* Shown as a picture with a description: the list below holds the same stories for keyboard and screen reader. */}
         <div className="strip" role="img" aria-label={`${stories.length} ${stories.length === 1 ? 'story' : 'stories'} in the order of the list: ${levels}`}>
           {all.map(({ story, rank, level }) => (
@@ -116,13 +136,22 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
               data-active={pointed === story.id ? '' : undefined}
               style={{ viewTransitionName: `cell-${story.id}` } as CSSProperties}
               onClick={() => show(story.id)}
+              onPointerEnter={() => setPointed(story.id)}
+              onPointerLeave={() => setPointed(null)}
             />
           ))}
+        </div>
+        {/* What the pointed cell stands for, for those who point; the list says the same to everyone else. */}
+        {pointedEntry && (
+          <p className="readout" aria-hidden="true">
+            <b>{pointedEntry.rank}</b> {pointedEntry.story.title}
+          </p>
+        )}
         </div>
       </div>
 
       <div className="sheet day">
-        <section className="brief" aria-labelledby="briefing">
+        <section ref={brief} className="brief" data-sticks={sticks ? '' : undefined} aria-labelledby="briefing">
           {children}
         </section>
 
@@ -169,6 +198,8 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
                 rest={folded && index >= first}
                 showDay={showDays ? mediumDay(entry.story.day) : undefined}
                 open={opened.has(entry.story.id)}
+                by={key}
+                active={pointed === entry.story.id}
                 onToggle={(isOpen) => setOne(entry.story.id, isOpen)}
                 onPoint={(isPointed) => setPointed(isPointed ? entry.story.id : null)}
               />
