@@ -3,6 +3,7 @@ import { Fragment } from 'react'
 import { Band } from '@/components/Band'
 import { sources } from '@/lib/data'
 import { count, counted, dayAndTime, safeHref } from '@/lib/format'
+import { IMPACT_LEVELS, LEVEL_RANGE } from '@/lib/rank'
 import type { SourceStatus } from '@/lib/types'
 
 export const revalidate = 300
@@ -24,6 +25,9 @@ function status(source: SourceStatus): { text: string; failing: boolean } {
   return { text: `Failing; last read ${dayAndTime(source.last_ok_at)}`, failing: true }
 }
 
+// "minor below 40, notable from 40, major from 70, field-changing from 90": the steps the key to the levels shows.
+const LEVELS = [...IMPACT_LEVELS].reverse().map((level) => `${level.name} ${LEVEL_RANGE[level.name]}`).join(', ')
+
 export default async function Sources() {
   const all = await sources()
   const failing = all.filter((source) => status(source).failing).length
@@ -44,13 +48,21 @@ export default async function Sources() {
       <div className="sheet plain">
         <div className="text-column">
           <p className="prose-text">
-            Every morning this site reads these {all.length} sources, through their feeds wherever they have one, merges reports about the same event into one story, and has Claude
-            summarise and score each one. Only titles, our own summaries and links are shown here; the articles stay where they were published.
+            Every morning this site reads these {all.length} sources, through their feeds wherever they have one, merges reports about the same event into one story, and has an LLM
+            (Claude) summarise and score each one. Only titles, the summaries created by Claude and links are shown here; the articles stay where they were published.
           </p>
           <p className="prose-text mt-4">
-            Impact is how much a story changes the field on its own, from 0 to 100: minor below 40, notable from 40, major from 70, field-changing from 90. Fit is how well it matches
-            the interests of the person who runs this site. The score is 60 percent impact, 40 percent fit, plus up to 10 points when several outlets report it; stories are ranked by
-            it unless you choose impact or fit. Summaries are written by a model and can be wrong; the sources are linked under every story.
+            Claude gives every story two numbers from 0 to 100, each against a written scale. Impact is how much the story changes the field on its own, whoever reads it: {LEVELS}. A
+            demonstrated result counts for more than a rumour or a vendor&rsquo;s claim.
+          </p>
+          {/* The interests are worker/profile.md in short, in Lukas's words. A change to the profile belongs here too. */}
+          <p className="prose-text mt-4">
+            Fit is how well the story matches my personal interests: new models and releases, developer tools and agents, alignment and AI risk, and research on AI consciousness.
+            Funding rounds, executive moves and market commentary score low.
+          </p>
+          <p className="prose-text mt-4">
+            The score is 60 percent impact and 40 percent fit, plus up to 10 points when several independent outlets report the story. Stories are ranked by it, with a field-changing
+            story first whatever its fit, unless you choose impact or fit. Summaries are written by a model and can be wrong; the sources are linked under every story.
           </p>
         </div>
 
