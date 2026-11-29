@@ -51,18 +51,18 @@ export default async function Sources() {
             Every morning this site reads these {all.length} sources, through their feeds wherever they have one, merges reports about the same event into one story, and has an LLM
             (Claude) summarise and score each one. Only titles, the summaries created by Claude and links are shown here; the articles stay where they were published.
           </p>
-          <p className="prose-text mt-4">
-            Claude gives every story two numbers from 0 to 100, each against a written scale. Impact is how much the story changes the field on its own, whoever reads it: {LEVELS}. A
-            demonstrated result counts for more than a rumour or a vendor&rsquo;s claim.
-          </p>
           {/* The interests are worker/profile.md in short, in Lukas's words. A change to the profile belongs here too. */}
-          <p className="prose-text mt-4">
-            Fit is how well the story matches my personal interests: new models and releases, developer tools and agents, alignment and AI risk, and research on AI consciousness.
-            Funding rounds, executive moves and market commentary score low.
-          </p>
+          <p className="prose-text mt-4">Claude gives every story two numbers from 0 to 100:</p>
+          <ul className="prose-text">
+            <li>Impact is how much the story changes the field on its own: {LEVELS}.</li>
+            <li>
+              Fit is how well the story matches my personal interests: new models and releases, developer tools and agents, alignment and AI risk, and research on AI consciousness.
+              Funding rounds, executive moves and market commentary score low.
+            </li>
+          </ul>
           <p className="prose-text mt-4">
             The score is 60 percent impact and 40 percent fit, plus up to 10 points when several independent outlets report the story. Stories are ranked by it, with a field-changing
-            story first whatever its fit, unless you choose impact or fit. Summaries are written by a model and can be wrong; the sources are linked under every story.
+            story first whatever its fit, unless you choose impact or fit. Summaries are written by an LLM and can be wrong; the sources are linked under every story.
           </p>
         </div>
 
