@@ -206,6 +206,17 @@ describe('the daily run', () => {
     await daily(store, undated)
     expect(store.items).toHaveLength(1)
   })
+
+  it('takes an entry that is days old from a source that lists its entries late', async () => {
+    const store = new MemoryStore()
+    const fiveDaysAgo = new Date(NOW.getTime() - 5 * 24 * 3_600_000)
+    expect(source('arxiv-minds').maxAgeHours).toBeGreaterThan(5 * 24)
+    await daily(store, {
+      'arxiv-minds': [entry('https://arxiv.org/abs/2611.00001', 'A paper on model welfare', { publishedAt: fiveDaysAgo }), entry('https://arxiv.org/abs/2610.00001', 'A paper from last month', { publishedAt: new Date(NOW.getTime() - 30 * 24 * 3_600_000) })],
+      techcrunch: [entry('https://techcrunch.com/last-week', 'Old news', { publishedAt: fiveDaysAgo })],
+    })
+    expect(store.items.map((item) => item.url)).toEqual(['https://arxiv.org/abs/2611.00001'])
+  })
 })
 
 describe('the summary of a day', () => {

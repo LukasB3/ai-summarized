@@ -2,7 +2,7 @@
 
 A daily digest of AI news at [ai-summarized.lukasbossert.com](https://ai-summarized.lukasbossert.com).
 
-Every morning a job collects new entries from about thirty feeds and APIs
+Every morning a job collects new entries from about fifty feeds, pages and APIs
 (labs, press, community, research), merges reports about the same event into
 one story, and has Claude summarise and score each story. The site shows a
 briefing of the day, the stories ranked by relevance, an archive, a weekly

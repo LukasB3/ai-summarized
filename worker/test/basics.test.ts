@@ -5,10 +5,12 @@ import { isPrivateAddress } from '../src/http.js'
 import { coverageBonus, finalScore, impactLevel } from '../src/rank.js'
 import { isAllowed, parseRobots } from '../src/robots.js'
 import { provenance } from '../src/story.js'
-import type { Source } from '../src/sources.js'
+import { publisherOf, SOURCES, type Source } from '../src/sources.js'
 import { clip, decodeEntities, fenced, plainText } from '../src/text.js'
 import type { Item } from '../src/types.js'
 import { canonicalUrl, urlKey } from '../src/url.js'
+
+const safeSite = (address: string): boolean => /^https:\/\/[a-z0-9.-]+(\/|$)/.test(address)
 
 describe('canonicalUrl', () => {
   it('drops tracking parameters, fragments and a trailing slash', () => {
@@ -30,6 +32,27 @@ describe('canonicalUrl', () => {
     expect(canonicalUrl('https://arxiv.org/abs/2611.25170')).toBe('https://arxiv.org/abs/2611.25170')
     // Elsewhere an address may end like a version and mean something else.
     expect(canonicalUrl('https://example.com/abs/release-v2')).toBe('https://example.com/abs/release-v2')
+  })
+})
+
+describe('the list of sources', () => {
+  it('has no id and no address twice', () => {
+    expect(new Set(SOURCES.map((source) => source.id)).size).toBe(SOURCES.length)
+    expect(new Set(SOURCES.map((source) => source.url)).size).toBe(SOURCES.length)
+  })
+  it('holds addresses the worker may fetch', () => {
+    for (const source of SOURCES) {
+      expect(canonicalUrl(source.url), source.id).not.toBeNull()
+      expect(source.url.startsWith('https://'), source.id).toBe(true)
+      expect(safeSite(source.siteUrl), source.id).toBe(true)
+    }
+  })
+  it('names a publisher only where several sources share it', () => {
+    const shared = new Map<string, number>()
+    for (const source of SOURCES) if (source.publisher) shared.set(source.publisher, (shared.get(source.publisher) ?? 0) + 1)
+    for (const [publisher, count] of shared) expect(count, publisher).toBeGreaterThan(1)
+    expect(publisherOf(SOURCES.find((source) => source.id === 'claude-blog') as Source)).toBe('anthropic')
+    expect(publisherOf(SOURCES.find((source) => source.id === 'mistral') as Source)).toBe('mistral')
   })
 })
 

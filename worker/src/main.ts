@@ -36,7 +36,7 @@ async function collectOnly(ids: string[]): Promise<number> {
       console.log(`FAILED  ${source.id.padEnd(24)} ${error}`)
       continue
     }
-    const recent = items.filter((item) => isFresh(item, now, tuning.MAX_AGE_HOURS, true))
+    const recent = items.filter((item) => isFresh(item, now, source.maxAgeHours ?? tuning.MAX_AGE_HOURS, true))
     fresh += recent.length
     const sample = (recent[0] ?? items[0])?.title ?? ''
     console.log(`ok      ${source.id.padEnd(24)} ${String(items.length).padStart(4)} entries, ${String(recent.length).padStart(3)} recent  ${sample.slice(0, 70)}`)
