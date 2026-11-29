@@ -44,7 +44,9 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
   const [unfolded, setUnfolded] = useState(false)
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set(stories.filter((story) => opensAtFirst(levelOf(story.impact))).map((story) => story.id)))
   const [wanted, setWanted] = useState<number | null>(null)
-  const [pointed, setPointed] = useState<number | null>(null)
+  // The two directions are kept apart: a pointed cell names its story and marks its row; a pointed or focused row only marks its cell.
+  const [pointedCell, setPointedCell] = useState<number | null>(null)
+  const [pointedRow, setPointedRow] = useState<number | null>(null)
   // The briefing stays in view beside the list only while all of it fits on the screen.
   const brief = useRef<HTMLElement>(null)
   const [sticks, setSticks] = useState(false)
@@ -112,7 +114,9 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
   const first = category === 'all' && !unfolded ? shownAtFirst(ranked.length) : ranked.length
   const folded = first < ranked.length
 
-  const pointedEntry = pointed === null ? undefined : all.find((entry) => entry.story.id === pointed)
+  // The place a story has in the list as it is shown; with a category chosen that is not its place among all.
+  const pointedEntry = pointedCell === null ? undefined : ranked.find((entry) => entry.story.id === pointedCell) ?? all.find((entry) => entry.story.id === pointedCell)
+  const pointedListed = pointedEntry !== undefined && ranked.includes(pointedEntry)
 
   const levels = levelCounts(stories.map((story) => story.impact))
     .map(({ level, count }) => `${count} ${LEVEL_NAMES[level].toLowerCase()}`)
@@ -133,18 +137,19 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
               title={`${rank}. ${story.title}`}
               data-level={level}
               data-off={category !== 'all' && story.category !== category ? '' : undefined}
-              data-active={pointed === story.id ? '' : undefined}
+              data-active={pointedCell === story.id || pointedRow === story.id ? '' : undefined}
               style={{ viewTransitionName: `cell-${story.id}` } as CSSProperties}
               onClick={() => show(story.id)}
-              onPointerEnter={() => setPointed(story.id)}
-              onPointerLeave={() => setPointed(null)}
+              onPointerEnter={() => setPointedCell(story.id)}
+              onPointerLeave={() => setPointedCell(null)}
             />
           ))}
         </div>
         {/* What the pointed cell stands for, for those who point; the list says the same to everyone else. */}
         {pointedEntry && (
           <p className="readout" aria-hidden="true">
-            <b>{pointedEntry.rank}</b> {pointedEntry.story.title}
+            {pointedListed && <b>{pointedEntry.rank} </b>}
+            {pointedEntry.story.title}
           </p>
         )}
         </div>
@@ -199,9 +204,9 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
                 showDay={showDays ? mediumDay(entry.story.day) : undefined}
                 open={opened.has(entry.story.id)}
                 by={key}
-                active={pointed === entry.story.id}
+                active={pointedCell === entry.story.id}
                 onToggle={(isOpen) => setOne(entry.story.id, isOpen)}
-                onPoint={(isPointed) => setPointed(isPointed ? entry.story.id : null)}
+                onPoint={(isPointed) => setPointedRow(isPointed ? entry.story.id : null)}
               />
             ))}
           </ol>

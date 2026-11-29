@@ -375,8 +375,9 @@
     top: 100%;
     left: 0;
     max-width: 100%;
-    padding: 0.0625rem 0.5rem 0.125rem 0;
-    background: var(--ground);
+    padding: 0.125rem 0.5rem 0.1875rem;
+    background: var(--ink);
+    color: var(--ground);
     font-size: 0.875rem;
     font-weight: 600;
     white-space: nowrap;
@@ -700,11 +701,17 @@
     display: none;
   }
 
-  /* The number the list is ranked by. */
-  .facts > span[data-ruling] {
+  /* The number the list is ranked by stands out by weight; the other two step
+     back. An underline is kept for what can be pressed. */
+  .facts:has([data-ruling]) b {
+    font-weight: 500;
+    color: var(--grey);
+  }
+
+  .facts > span[data-ruling],
+  .facts > span[data-ruling] b {
+    font-weight: 800;
     color: var(--ink);
-    text-decoration: underline 2px;
-    text-underline-offset: 3px;
   }
 
   .facts b {
