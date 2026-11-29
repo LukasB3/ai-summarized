@@ -80,7 +80,7 @@ export function StoryItem({
               Score <b>{story.score}</b>
             </span>
             {named[0] && (
-              <span>
+              <span className="as-written">
                 {named[0].name}
                 {named.length > 1 && ` +${named.length - 1}`}
               </span>
