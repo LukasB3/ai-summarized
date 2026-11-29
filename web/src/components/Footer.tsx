@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { ExternalLink } from './ExternalLink'
 
 export function Footer() {
   return (
@@ -7,7 +8,7 @@ export function Footer() {
         <Link href="/sources">Sources</Link>
         <Link href="/legal">Legal notice</Link>
         <Link href="/privacy">Privacy</Link>
-        <a href="https://github.com/LukasB3/ai-summarized">Code on GitHub</a>
+        <ExternalLink href="https://github.com/LukasB3/ai-summarized">Code on GitHub</ExternalLink>
       </p>
     </footer>
   )
