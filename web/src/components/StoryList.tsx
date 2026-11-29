@@ -1,8 +1,9 @@
 'use client'
 
-import { type CSSProperties, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type CSSProperties, type FocusEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { mediumDay } from '@/lib/format'
+import { HOLD_GAP, heldAt } from '@/lib/hold'
 import { LEVEL_NAMES, levelCounts, levelOf, opensAtFirst, RANK_KEYS, RANK_NAMES, rankBy, shownAtFirst, type RankKey } from '@/lib/rank'
 import { CATEGORIES, CATEGORY_NAMES, type Category, type Story } from '@/lib/types'
 import { StoryItem } from './StoryItem'
@@ -47,23 +48,55 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
   // The two directions are kept apart: a pointed cell names its story and marks its row; a pointed or focused row only marks its cell.
   const [pointedCell, setPointedCell] = useState<number | null>(null)
   const [pointedRow, setPointedRow] = useState<number | null>(null)
-  // The briefing stays in view beside the list only while all of it fits on the screen.
+  // On a wide screen the briefing stays beside the list while the list runs.
+  // `held` is where: its distance from the top of the window, null before it
+  // is measured (lib/hold.ts decides, the style sheet holds).
+  const bar = useRef<HTMLDivElement>(null)
   const brief = useRef<HTMLElement>(null)
-  const [sticks, setSticks] = useState(false)
+  const list = useRef<HTMLElement>(null)
+  const [held, setHeld] = useState<number | null>(null)
 
   useEffect(() => {
     const element = brief.current
-    if (!element) return
-    const measure = () => setSticks(element.offsetHeight <= window.innerHeight - 72)
+    const strip = bar.current
+    if (!element || !strip) return
+    const measure = () => {
+      const top = element.getBoundingClientRect().top
+      const from = (part: Element) => part.getBoundingClientRect().top - top
+      const summary = element.querySelector('.headline')?.nextElementSibling
+      // Where each line of the summary begins: its paragraphs are plain text of one line height.
+      const lines: number[] = []
+      for (const paragraph of element.querySelectorAll('.briefing-overview')) {
+        const line = parseFloat(getComputedStyle(paragraph).lineHeight)
+        const count = Math.round(paragraph.getBoundingClientRect().height / line)
+        for (let at = 0; at < count; at++) lines.push(from(paragraph) + at * line)
+      }
+      setHeld(heldAt({ room: window.innerHeight, bar: strip.offsetHeight, height: element.offsetHeight, lead: summary ? from(summary) : null, lines }))
+    }
     measure()
     const watcher = new ResizeObserver(measure)
     watcher.observe(element)
+    watcher.observe(strip)
     window.addEventListener('resize', measure)
     return () => {
       watcher.disconnect()
       window.removeEventListener('resize', measure)
     }
   }, [])
+
+  // A link of the briefing can be reached by keyboard while its line is held
+  // under the strip. Held, the briefing does not follow the page, so the
+  // browser cannot bring the link into view by itself: go back to where the
+  // briefing stands free and the link is under the strip's edge.
+  const uncover = ({ target, currentTarget }: FocusEvent<HTMLElement>) => {
+    if (!bar.current || !list.current || getComputedStyle(currentTarget).position !== 'sticky') return
+    const edge = bar.current.getBoundingClientRect().bottom
+    const { top } = target.getBoundingClientRect()
+    if (top >= edge) return
+    // The list begins where the briefing does when nothing holds it.
+    const free = list.current.getBoundingClientRect().top + window.scrollY
+    window.scrollTo({ top: free + (top - currentTarget.getBoundingClientRect().top) - edge - HOLD_GAP })
+  }
 
   const setOne = (id: number, isOpen: boolean) =>
     setOpened((before) => {
@@ -124,7 +157,7 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
 
   return (
     <>
-      <div className="strip-bar">
+      <div ref={bar} className="strip-bar">
         <div className="sheet">
         {/* Shown as a picture with a description: the list below holds the same stories for keyboard and screen reader. */}
         <div className="strip" role="img" aria-label={`${stories.length} ${stories.length === 1 ? 'story' : 'stories'} in the order of the list: ${levels}`}>
@@ -156,11 +189,18 @@ export function StoryList({ stories, title = 'Ranked stories', showDays, childre
       </div>
 
       <div className="sheet day">
-        <section ref={brief} className="brief" data-sticks={sticks ? '' : undefined} aria-labelledby="briefing">
+        <section
+          ref={brief}
+          className="brief"
+          data-held={held === null ? undefined : ''}
+          style={held === null ? undefined : ({ '--held-at': `${held}px` } as CSSProperties)}
+          aria-labelledby="briefing"
+          onFocus={uncover}
+        >
           {children}
         </section>
 
-        <section className="list" aria-labelledby="stories">
+        <section ref={list} className="list" aria-labelledby="stories">
           <div className="list-head">
             <h2 id="stories" className="list-title">
               {title}
