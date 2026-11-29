@@ -499,11 +499,13 @@
     }
   }
 
-  /* While all of it fits on the screen, the briefing stays beside the running list (StoryList measures). */
+  /* The briefing stays beside the running list. StoryList measures where: one
+     taller than the window is held further up, with its end in view and its
+     beginning under the strip (lib/hold.ts). Without scripts it moves with the page. */
   @media (min-width: 64rem) {
-    .brief[data-sticks] {
+    .brief[data-held] {
       position: sticky;
-      top: 3rem;
+      top: var(--held-at);
     }
   }
 

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { berlinDay, clock, count, counted, dayAndTime, excerpt, firstSource, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, numericDay, outletsOf, safeHref, weekday, weekName, weekRange } from './format'
+import { heldAt } from './hold'
 import { LEVEL_CELLS, LEVEL_RANGE, levelCounts, levelOf, opensAtFirst, rankBy, shownAtFirst, weekTop } from './rank'
 import type { Story, StoryLink } from './types'
 
@@ -146,4 +147,26 @@ test('a description is cut at a word', () => {
   assert.ok(cut.endsWith('…'))
   assert.ok(!/[\s,.]…$/.test(cut), cut)
   assert.ok(long.startsWith(cut.slice(0, -1)))
+})
+
+test('the briefing is held beside the list: whole, or from its summary, or from the first line that leaves its end in view', () => {
+  // A briefing 762 high under a strip 30 high: a headline, then a summary of 19 lines of 30 from 178 on, the second paragraph 14 further down.
+  const lines = [...Array.from({ length: 10 }, (_, at) => 178 + at * 30), ...Array.from({ length: 9 }, (_, at) => 492 + at * 30)]
+  const at = (room: number) => heldAt({ room, bar: 30, height: 762, lead: 178, lines })
+  // All of it fits: 18 under the strip, as far as 24 from the bottom of the window.
+  assert.equal(at(950), 48)
+  assert.equal(at(834), 48)
+  // One less and the headline goes under the strip; the summary begins where the headline did.
+  assert.equal(at(833), 48 - 178)
+  assert.equal(at(656), 48 - 178)
+  // The summary no longer fits with a gap: its first line stands at the strip's edge.
+  assert.equal(at(655), 30 - 178)
+  // Lower still, it begins at the first line that leaves the end in view: here the fourth, and across the paragraphs the twelfth.
+  assert.equal(at(560), 30 - 268)
+  assert.equal(at(300), 30 - 522)
+  // Not one line fits: it is not held.
+  assert.equal(at(80), null)
+  // Without a summary there is only the whole.
+  assert.equal(heldAt({ room: 500, bar: 30, height: 400, lead: null, lines: [] }), 48)
+  assert.equal(heldAt({ room: 400, bar: 30, height: 400, lead: null, lines: [] }), null)
 })
