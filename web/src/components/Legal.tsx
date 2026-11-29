@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Band } from './Band'
 
 // The legal notice and the privacy policy follow one outline shared with
 // lukasbossert.com, fahrplan-ulm.de and the app generator: the same sections
@@ -27,10 +28,16 @@ export function Address() {
 
 export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="page legal py-10">
-      <h1 className="page-title">{title}</h1>
-      {children}
-      <p className="quiet">{UPDATED}</p>
+    <main>
+      <Band>
+        <h1 className="band-title">{title}</h1>
+      </Band>
+      <div className="sheet plain">
+        <div className="legal text-column">
+          {children}
+          <p className="quiet">{UPDATED}</p>
+        </div>
+      </div>
     </main>
   )
 }

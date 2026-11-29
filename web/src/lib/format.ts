@@ -10,6 +10,8 @@ const MEDIUM = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeri
 const DAY_MONTH = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 const DAY_MONTH_YEAR = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })
 const MONTH_YEAR = new Intl.DateTimeFormat('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' })
+const COUNT = new Intl.NumberFormat('en-GB')
 const BERLIN = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Berlin', year: 'numeric', month: '2-digit', day: '2-digit' })
 
 export function isDay(value: string): boolean {
@@ -24,6 +26,10 @@ export const isWeek = (value: string): boolean => /^\d{4}-W(0[1-9]|[1-4]\d|5[0-3
 export const longDay = (day: string): string => LONG.format(at(day)).replace(',', '')
 // "Sun 22 Nov"
 export const mediumDay = (day: string): string => MEDIUM.format(at(day)).replace(',', '')
+// "26.11.2026", the date as the masthead sets it
+export const numericDay = (day: string): string => `${day.slice(8, 10)}.${day.slice(5, 7)}.${day.slice(0, 4)}`
+// "Thursday"
+export const weekday = (day: string): string => WEEKDAY.format(at(day))
 // "November 2026", for grouping the archive
 export const monthOf = (day: string): string => MONTH_YEAR.format(at(day))
 
@@ -51,6 +57,22 @@ export function dayAndTime(iso: string): string {
   const { day, month, hour, minute } = clockParts(iso)
   return `${day} ${month}, ${hour}:${minute}`
 }
+
+// "06:58"
+export function clock(iso: string): string {
+  const { hour, minute } = clockParts(iso)
+  return `${hour}:${minute}`
+}
+
+// "UTC+1" in winter, "UTC+2" in summer: where Berlin's clock stands at that moment
+const OFFSET = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', timeZoneName: 'shortOffset' })
+export const berlinOffset = (iso: string): string => (OFFSET.formatToParts(new Date(iso)).find((part) => part.type === 'timeZoneName')?.value ?? 'GMT+1').replace('GMT', 'UTC')
+
+// "3,307"
+export const count = (value: number): string => COUNT.format(value)
+
+// "1 story", "45 stories", "3,307 entries"
+export const counted = (value: number, one: string, many: string): string => `${count(value)} ${value === 1 ? one : many}`
 
 // "OpenAI, The Verge and Hacker News"
 export function listing(names: string[]): string {

@@ -1,10 +1,12 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
+import { Band } from '@/components/Band'
+import { LevelKey } from '@/components/LevelBlock'
 import { StoryList } from '@/components/StoryList'
 import { Summary } from '@/components/Summary'
 import { weekPage } from '@/lib/data'
-import { excerpt, isWeek, weekName, weekRange } from '@/lib/format'
+import { counted, excerpt, isWeek, weekName, weekRange } from '@/lib/format'
 
 export const revalidate = 300
 
@@ -28,27 +30,42 @@ export default async function WeekReview({ params }: Props) {
   if (!page) notFound()
   const { review, linked, top } = page
 
-  return (
-    <main className="page day">
-      <section className="pt-8 pb-10" aria-labelledby="briefing">
-        <p className="briefing-date">
-          {weekName(review.week)}, {weekRange(review.week_start, review.week_end)}
-        </p>
-        <h1 id="briefing" className="briefing-headline">
-          {review.headline}
-        </h1>
-        <Summary summary={review.summary} overview={review.overview} stories={linked} />
-      </section>
+  const briefing = (
+    <>
+      <h1 id="briefing" className="headline">
+        {review.headline}
+      </h1>
+      <Summary summary={review.summary} overview={review.overview} stories={linked} />
+    </>
+  )
 
-      {top.length > 0 && (
-        <section aria-labelledby="stories">
-          <StoryList stories={top} title="Top stories of the week" showDays />
-        </section>
+  return (
+    <main>
+      <Band aside={<LevelKey />}>
+        <p className="band-title">{weekName(review.week)}</p>
+        <ul className="band-facts">
+          <li>{weekRange(review.week_start, review.week_end)}</li>
+          {top.length > 0 && <li>{counted(top.length, 'top story', 'top stories')}</li>}
+        </ul>
+      </Band>
+
+      {top.length > 0 ? (
+        <StoryList stories={top} title="Top stories of the week" showDays>
+          {briefing}
+        </StoryList>
+      ) : (
+        <div className="sheet day">
+          <section className="brief" aria-labelledby="briefing">
+            {briefing}
+          </section>
+        </div>
       )}
 
-      <p className="quiet mt-10 border-t border-line pt-5">
-        Every story of a day is in the <Link href="/archive">archive</Link>. <Link href="/weeks">All weekly reviews</Link>
-      </p>
+      <div className="sheet">
+        <p className="closing">
+          Every story of a day is in the <Link href="/archive">archive</Link>. <Link href="/weeks">All weekly reviews</Link>
+        </p>
+      </div>
     </main>
   )
 }

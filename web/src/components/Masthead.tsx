@@ -11,12 +11,14 @@ const LINKS = [
   { href: '/sources', label: 'Sources', match: (path: string) => path === '/sources' },
 ]
 
+// The top of the blue frame: the name and the sections. Each page continues
+// the frame with its own band (Band.tsx).
 export function Masthead() {
   const path = usePathname()
   return (
-    <header className="page">
-      <div className="masthead">
-        <Link href="/" className="wordmark">
+    <header className="frame">
+      <div className="sheet masthead">
+        <Link href="/" className="word">
           AI, summarized
         </Link>
         <nav className="nav" aria-label="Sections">

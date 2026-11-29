@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { berlinDay, dayAndTime, excerpt, firstSource, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, outletsOf, safeHref, weekName, weekRange } from './format'
-import { headlineWeight, levelCounts, levelOf, rankBy, shownAtFirst, weekTop } from './rank'
+import { berlinDay, berlinOffset, clock, count, counted, dayAndTime, excerpt, firstSource, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, numericDay, outletsOf, safeHref, weekday, weekName, weekRange } from './format'
+import { LEVEL_CELLS, LEVEL_RANGE, levelCounts, levelOf, opensAtFirst, rankBy, shownAtFirst, weekTop } from './rank'
 import type { Story, StoryLink } from './types'
 
 const story = (id: number, impact: number, fit: number, score: number, links: StoryLink[] = []): Story => ({
@@ -104,11 +104,22 @@ test('a week lists its strong stories, at least five and at most ten', () => {
   assert.deepEqual(ids(weekTop([story(1, 40, 40, 70), story(2, 70, 0, 42), ...[3, 4, 5, 6].map((id) => story(id, 40, 40, 69 - id))])), [1, 2, 3, 4, 5])
 })
 
-test('headline weight follows impact', () => {
-  assert.equal(headlineWeight(0), 300)
-  assert.equal(headlineWeight(50), 550)
-  assert.equal(headlineWeight(100), 800)
-  assert.equal(headlineWeight(250), 800)
+test('a level is one to four cells, says where it begins, and opens a story from major upward', () => {
+  assert.deepEqual(LEVEL_CELLS, { minor: 1, notable: 2, major: 3, 'field-changing': 4 })
+  assert.deepEqual(LEVEL_RANGE, { 'field-changing': 'from 90', major: 'from 70', notable: 'from 40', minor: 'below 40' })
+  assert.deepEqual((['minor', 'notable', 'major', 'field-changing'] as const).map(opensAtFirst), [false, false, true, true])
+})
+
+test('the masthead sets the date in numbers, the time as a Central European clock time, and counts with their noun', () => {
+  assert.equal(numericDay('2026-11-26'), '26.11.2026')
+  assert.equal(weekday('2026-11-26'), 'Thursday')
+  assert.equal(clock('2026-11-26T05:57:14.61+00:00'), '06:57')
+  assert.equal(clock('2026-07-01T04:58:00Z'), '06:58')
+  assert.equal(berlinOffset('2026-11-26T05:57:14.61+00:00'), 'UTC+1')
+  assert.equal(berlinOffset('2026-07-01T04:58:00Z'), 'UTC+2')
+  assert.equal(count(3307), '3,307')
+  assert.equal(counted(1, 'story', 'stories'), '1 story')
+  assert.equal(counted(3307, 'entry', 'entries'), '3,307 entries')
 })
 
 test('the words of a summary lead to the first source of their story', () => {

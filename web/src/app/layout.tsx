@@ -14,10 +14,8 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#e9f1fa' },
-    { media: '(prefers-color-scheme: dark)', color: '#0b1524' },
-  ],
+  // The frame's blue, in light and in dark.
+  themeColor: '#1e9fd8',
 }
 
 export default function Layout({ children }: { children: ReactNode }) {

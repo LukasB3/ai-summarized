@@ -1,46 +1,81 @@
 'use client'
 
-import { useEffect, useState } from 'react'
-import { RANK_KEYS, RANK_NAMES, rankBy, shownAtFirst, type RankKey } from '@/lib/rank'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { mediumDay } from '@/lib/format'
+import { LEVEL_NAMES, levelCounts, levelOf, opensAtFirst, RANK_KEYS, RANK_NAMES, rankBy, shownAtFirst, type RankKey } from '@/lib/rank'
 import { CATEGORIES, CATEGORY_NAMES, type Category, type Story } from '@/lib/types'
 import { StoryItem } from './StoryItem'
 
 const storyInAddress = (): number => Number(/^#s-(\d+)$/.exec(window.location.hash)?.[1])
 
-// The stories of a day, or the top stories of a week, with the two things a reader can change: what they are
-// ranked by, and which category is shown. A long day shows its first stories
-// and opens the rest on request.
+// A change of order, shown as one step: rows and cells travel to their new
+// places. Where the browser cannot do that, or the reader asked for no
+// motion, the change simply happens.
+function inOneStep(change: () => void): void {
+  if (typeof document.startViewTransition !== 'function' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    change()
+    return
+  }
+  // A second change before the first has finished skips the first one's motion; that is no error.
+  document.startViewTransition(() => flushSync(change)).ready.catch(() => undefined)
+}
+
+// A day, or the top stories of a week: the strip, the briefing, and beside it
+// the ranked list, with what a reader can change: what the stories are ranked
+// by, which category is shown, and which stories are open (each opens by its
+// own line of facts).
 //
-// The server renders this as the browser first does: by score, every category,
-// folded. So the page stays a stored page and all stories are in its HTML. The
-// choice lives in this component only; nothing is kept on the device.
+// The strip is the list in small: one cell per story in the order of the
+// list, coloured by level. A cell leads to its story. It follows every change
+// to the list, which is why the strip, the briefing and the list share this
+// component; the briefing itself comes in as children, rendered on the server.
+//
+// The server renders this as the browser first does: by score, every
+// category, folded, stories of major impact or more open. So the page stays a
+// stored page and all stories are in its HTML. The choices live in this
+// component only; nothing is kept on the device.
 //   title     the heading of the list
 //   showDays  adds each story's date, for a list that spans days
-export function StoryList({ stories, title = 'Ranked stories', showDays }: { stories: Story[]; title?: string; showDays?: boolean }) {
+//   children  the briefing: headline and summary
+export function StoryList({ stories, title = 'Ranked stories', showDays, children }: { stories: Story[]; title?: string; showDays?: boolean; children?: ReactNode }) {
   const [key, setKey] = useState<RankKey>('score')
   const [category, setCategory] = useState<Category | 'all'>('all')
-  const [open, setOpen] = useState(false)
-  // Set by the first change. Until then the bars grow in once; after it they stand still.
-  const [touched, setTouched] = useState(false)
+  const [unfolded, setUnfolded] = useState(false)
+  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set(stories.filter((story) => opensAtFirst(levelOf(story.impact))).map((story) => story.id)))
   const [wanted, setWanted] = useState<number | null>(null)
+  const [pointed, setPointed] = useState<number | null>(null)
 
-  // A link to one story (#s-133) must find it, whatever is folded or filtered
-  // away. On a fresh page the style sheet has already opened the fold for it
-  // and the browser has scrolled there; this covers a link followed inside
-  // the site and a click on a point of the briefing.
+  const setOne = (id: number, isOpen: boolean) =>
+    setOpened((before) => {
+      if (before.has(id) === isOpen) return before
+      const next = new Set(before)
+      if (isOpen) next.add(id)
+      else next.delete(id)
+      return next
+    })
+
+  // A story that is asked for must be found, whatever is folded or filtered
+  // away, and is shown open.
+  const show = (id: number) => {
+    setCategory('all')
+    setUnfolded(true)
+    setOne(id, true)
+    setWanted(id)
+  }
+
+  // A link to one story (#s-133). On a fresh page the style sheet has already
+  // opened the fold for it and the browser has scrolled there; this covers a
+  // link followed inside the site.
   useEffect(() => {
     const reveal = () => {
       const id = storyInAddress()
-      if (!stories.some((story) => story.id === id)) return
-      setCategory('all')
-      setOpen(true)
-      setTouched(true)
-      setWanted(id)
+      if (stories.some((story) => story.id === id)) show(id)
     }
     reveal()
     window.addEventListener('hashchange', reveal)
     return () => window.removeEventListener('hashchange', reveal)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stories])
 
   useEffect(() => {
@@ -53,70 +88,107 @@ export function StoryList({ stories, title = 'Ranked stories', showDays }: { sto
   for (const story of stories) counts.set(story.category, (counts.get(story.category) ?? 0) + 1)
   const present = CATEGORIES.filter((entry) => counts.has(entry))
 
-  const ranked = rankBy(category === 'all' ? stories : stories.filter((story) => story.category === category), key)
+  // The strip shows every story; the list shows the chosen category.
+  const all = rankBy(stories, key)
+  const ranked = category === 'all' ? all : rankBy(stories.filter((story) => story.category === category), key)
   // A category is short enough to be shown whole.
-  const first = category === 'all' && !open ? shownAtFirst(ranked.length) : ranked.length
+  const first = category === 'all' && !unfolded ? shownAtFirst(ranked.length) : ranked.length
   const folded = first < ranked.length
 
-  const change = (apply: () => void) => () => {
-    setTouched(true)
-    apply()
-  }
+  const levels = levelCounts(stories.map((story) => story.impact))
+    .map(({ level, count }) => `${count} ${LEVEL_NAMES[level].toLowerCase()}`)
+    .join(', ')
 
   return (
     <>
-      <div className="list-head">
-        <h2 id="stories" className="section-title">
-          {title}
-        </h2>
-        <div className="switch" role="radiogroup" aria-labelledby="rank-by">
-          <span id="rank-by">Rank by</span>
-          <span className="switch-options">
-            {RANK_KEYS.map((option) => (
-              <span key={option} className="contents">
-                <input type="radio" name="rank" id={`rank-${option}`} checked={key === option} onChange={change(() => setKey(option))} />
-                <label htmlFor={`rank-${option}`}>{RANK_NAMES[option]}</label>
-              </span>
-            ))}
-          </span>
+      <div className="sheet">
+        {/* Shown as a picture with a description: the list below holds the same stories for keyboard and screen reader. */}
+        <div className="strip" role="img" aria-label={`${stories.length} ${stories.length === 1 ? 'story' : 'stories'} in the order of the list: ${levels}`}>
+          {all.map(({ story, rank, level }) => (
+            <a
+              key={story.id}
+              href={`#s-${story.id}`}
+              tabIndex={-1}
+              aria-hidden="true"
+              title={`${rank}. ${story.title}`}
+              data-level={level}
+              data-off={category !== 'all' && story.category !== category ? '' : undefined}
+              data-active={pointed === story.id ? '' : undefined}
+              style={{ viewTransitionName: `cell-${story.id}` } as CSSProperties}
+              onClick={() => show(story.id)}
+            />
+          ))}
         </div>
-        {present.length > 1 && (
-          <fieldset className="filter">
-            <legend className="sr-only">Show a category</legend>
-            <input type="radio" name="category" id="filter-all" checked={category === 'all'} onChange={change(() => setCategory('all'))} />
-            <label htmlFor="filter-all">
-              All <span className="count">{stories.length}</span>
-            </label>
-            {present.map((entry) => (
-              <span key={entry} className="contents">
-                <input type="radio" name="category" id={`filter-${entry}`} checked={category === entry} onChange={change(() => setCategory(entry))} />
-                <label htmlFor={`filter-${entry}`}>
-                  {CATEGORY_NAMES[entry]} <span className="count">{counts.get(entry)}</span>
-                </label>
-              </span>
-            ))}
-          </fieldset>
-        )}
       </div>
 
-      <ol className="stories" data-folded={folded ? '' : undefined} data-touched={touched ? '' : undefined}>
-        {ranked.map((entry, index) => (
-          <StoryItem key={entry.story.id} ranked={entry} rest={folded && index >= first} showDay={showDays ? mediumDay(entry.story.day) : undefined} />
-        ))}
-      </ol>
+      <div className="sheet day">
+        <section className="brief" aria-labelledby="briefing">
+          {children}
+        </section>
 
-      {folded && (
-        <p className="more">
-          <button type="button" onClick={change(() => setOpen(true))}>
-            Show all {ranked.length} stories
-          </button>
-        </p>
-      )}
+        <section className="list" aria-labelledby="stories">
+          <div className="list-head">
+            <h2 id="stories" className="list-title">
+              {title}
+            </h2>
+            <div className="choice" role="radiogroup" aria-labelledby="rank-by">
+              <span id="rank-by">Rank by</span>
+              <span className="choice-set">
+                {RANK_KEYS.map((option) => (
+                  <span key={option} className="contents">
+                    <input type="radio" name="rank" id={`rank-${option}`} checked={key === option} onChange={() => inOneStep(() => setKey(option))} />
+                    <label htmlFor={`rank-${option}`}>{RANK_NAMES[option]}</label>
+                  </span>
+                ))}
+              </span>
+            </div>
+            {present.length > 1 && (
+              <fieldset className="filter choice">
+                <legend className="sr-only">Show a category</legend>
+                <input type="radio" name="category" id="filter-all" checked={category === 'all'} onChange={() => inOneStep(() => setCategory('all'))} />
+                <label htmlFor="filter-all">
+                  All <span className="count">{stories.length}</span>
+                </label>
+                {present.map((entry) => (
+                  <span key={entry} className="contents">
+                    <input type="radio" name="category" id={`filter-${entry}`} checked={category === entry} onChange={() => inOneStep(() => setCategory(entry))} />
+                    <label htmlFor={`filter-${entry}`}>
+                      {CATEGORY_NAMES[entry]} <span className="count">{counts.get(entry)}</span>
+                    </label>
+                  </span>
+                ))}
+              </fieldset>
+            )}
+          </div>
 
-      {/* Without scripts nothing above can be operated: show every story and hide the controls. */}
-      <noscript>
-        <style>{'.stories[data-folded] > .story[data-rest] { display: list-item !important } .switch, .filter, .more { display: none }'}</style>
-      </noscript>
+          <ol className="stories" data-folded={folded ? '' : undefined}>
+            {ranked.map((entry, index) => (
+              <StoryItem
+                key={entry.story.id}
+                ranked={entry}
+                rest={folded && index >= first}
+                showDay={showDays ? mediumDay(entry.story.day) : undefined}
+                open={opened.has(entry.story.id)}
+                onToggle={(isOpen) => setOne(entry.story.id, isOpen)}
+                onPoint={(isPointed) => setPointed(isPointed ? entry.story.id : null)}
+              />
+            ))}
+          </ol>
+
+          {folded && (
+            <p className="fold">
+              <button type="button" className="press" onClick={() => setUnfolded(true)}>
+                Show all {ranked.length} stories
+              </button>
+            </p>
+          )}
+
+          {/* Without scripts the controls cannot be operated: show every story and hide them. Each story still opens by itself. */}
+          <noscript>
+            <style>{'.stories[data-folded] > .row[data-rest] { display: grid !important } .choice, .filter, .fold { display: none !important }'}</style>
+          </noscript>
+        </section>
+      </div>
     </>
   )
 }

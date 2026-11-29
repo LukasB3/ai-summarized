@@ -1,4 +1,4 @@
-import type { Digest, Review, SourceStatus, Story, StoryLink } from './types'
+import type { Digest, Review, RunFacts, SourceStatus, Story, StoryLink } from './types'
 
 // Invented data for the development server when no database is configured.
 // Every company, model and paper here is made up; nothing below is news.
@@ -20,6 +20,9 @@ const brief = (id: number, title: string, category: Story['category'], impact: n
 
 const TODAY = '2026-11-22'
 const YESTERDAY = '2026-11-21'
+
+// What a run of a sample day would have done.
+export const sampleRun = (day: string): RunFacts => ({ finished_at: `${day}T05:57:00Z`, sources_read: 47, sources_failed: 2, entries_seen: 3307, entries_new: 83 })
 
 export const SAMPLE_STORIES: Story[] = [
   story(1, TODAY, {

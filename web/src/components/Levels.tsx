@@ -1,28 +1,26 @@
-import { LEVEL_NAMES, levelCounts } from '@/lib/rank'
+import { counted } from '@/lib/format'
+import { LEVEL_NAMES, levelCounts, levelOf, opensAtFirst } from '@/lib/rank'
 
-// How heavy a day or a week was, from the impact of its stories, in the tags
-// the stories carry themselves.
-//   top     only the highest level that occurred: "Major"
-//   counts  every level that occurred with its number of stories: "Major 4"
-export function Levels({ impacts, show }: { impacts: number[]; show: 'top' | 'counts' }) {
-  const counts = levelCounts(impacts)
-  const shown = show === 'top' ? counts.slice(0, 1) : counts
-  if (shown.length === 0) return null
+// How heavy a day or a week was, in small: one cell per story, the heaviest
+// first, in the colours of the levels; beside it the number of stories and,
+// when there were any, how many reached major impact or more.
+export function Weight({ impacts }: { impacts: number[] }) {
+  if (impacts.length === 0) return null
+  const sorted = [...impacts].sort((a, b) => b - a)
+  const counts = levelCounts(sorted)
+  const heavy = counts.filter(({ level }) => opensAtFirst(level)).map(({ level, count }) => `${count} ${LEVEL_NAMES[level]}`)
+  const every = counts.map(({ level, count }) => `${count} ${LEVEL_NAMES[level].toLowerCase()}`).join(', ')
   return (
-    <span className="levels">
-      {show === 'top' && <span className="sr-only">Highest impact: </span>}
-      {shown.map(({ level, count }) => (
-        <span key={level} className="level" data-level={level}>
-          {LEVEL_NAMES[level]}
-          {show === 'counts' && (
-            <>
-              {' '}
-              <span className="count">{count}</span>
-              <span className="sr-only"> {count === 1 ? 'story' : 'stories'}, </span>
-            </>
-          )}
-        </span>
-      ))}
+    <span className="weight">
+      <span className="mini" role="img" aria-label={`By impact: ${every}`}>
+        {sorted.map((impact, index) => (
+          <i key={index} data-level={levelOf(impact)} />
+        ))}
+      </span>
+      <span className="quiet label">
+        {counted(impacts.length, 'story', 'stories')}
+        {heavy.length > 0 && `, ${heavy.join(', ')}`}
+      </span>
     </span>
   )
 }

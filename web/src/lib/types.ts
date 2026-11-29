@@ -53,6 +53,16 @@ export interface Digest {
   updated_at: string
 }
 
+// What the daily run of a day did, for the masthead (database function run_facts).
+// The two counts of entries are missing for a run that did not record them.
+export interface RunFacts {
+  finished_at: string
+  sources_read: number
+  sources_failed: number
+  entries_seen: number | null
+  entries_new: number | null
+}
+
 // One line of the archive: a day that has stories, with its briefing's headline if one was written.
 export interface DayEntry {
   day: string
