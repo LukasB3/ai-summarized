@@ -128,19 +128,18 @@ export const SAMPLE_DIGESTS: Digest[] = [
   { day: YESTERDAY, headline: 'A quiet Saturday with one retired benchmark', updated_at: '2026-11-21T04:38:00Z', summary: [], overview: 'Little happened. The maintainers of a widely cited coding benchmark retired it as saturated and announced a successor.' },
 ]
 
+const REVIEW_SUMMARY = [
+  'The week ended with [Atlas](1), the first new model family from Northwind Labs in two years. It began with slower news that matters as much: evaluators showed [autonomous task length](7) still doubling, and interpretability researchers [located planning](2) inside a deployed model.',
+  'Together they describe a field where capability and the means to examine it are both moving, at different speeds. [Tern 4](6) brought near-frontier multilingual quality to a single graphics card.',
+].map(pieces)
+
 export const SAMPLE_REVIEW: Review = {
   week: '2026-W47',
   week_start: '2026-11-16',
   week_end: '2026-11-22',
   headline: 'A new generation lands while the tools to inspect it catch up',
-  overview: 'The week ended with Atlas, the first new model family from Northwind Labs in two years. It began with slower news that matters as much: evaluators showed autonomous task length still doubling, and interpretability researchers located planning inside a deployed model. Together they describe a field where capability and the means to examine it are both moving, at different speeds.',
-  themes: [
-    { title: 'Capability took a step', text: 'Atlas raises the context window to two million tokens and Tern 4 brings near-frontier multilingual quality to a single graphics card. Both shift what can be built this month.', story_ids: [1, 6] },
-    { title: 'Looking inside got more concrete', text: 'A planning circuit traced across forty layers and a first measurement of how accurately models report their own states give safety work something specific to test.', story_ids: [2, 4] },
-    { title: 'Agents were measured, not just marketed', text: 'A doubling of task length in seven months is a trend line; a saturated benchmark was retired because it no longer separated models.', story_ids: [7, 10] },
-  ],
-  watch: 'Independent evaluations of Atlas are due within days, and competing labs have releases scheduled before the end of the month.',
-  story_count: 18,
+  summary: REVIEW_SUMMARY,
+  overview: REVIEW_SUMMARY.map((paragraph) => paragraph.map((piece) => piece.text).join('')).join(' '),
 }
 
 const sourceRow = (id: string, name: string, category: SourceStatus['category'], hoursAgo: number | null, failures = 0): SourceStatus => ({

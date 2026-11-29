@@ -73,55 +73,8 @@ export function outletsOf(links: StoryLink[]): StoryLink[] {
 // Only web addresses become links, whatever the database holds.
 export const safeHref = (url: string): string | null => (/^https?:\/\//i.test(url) ? url : null)
 
-// "research.google", for a link named by where it leads.
-export function hostOf(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '')
-  } catch {
-    return url
-  }
-}
-
-// A link from a briefing point or a weekly theme to a source it rests on.
-export interface SourceRef {
-  href: string
-  // What the link says: the outlet, or the site for a story known only from a community post.
-  label: string
-  // The story it belongs to, for whoever cannot tell two links apart by their label.
-  story: string
-}
-
-export const MAX_SOURCES = 3
-
 // Where a story is read first: its first report, if that is a web address.
 export const firstSource = (story: Story): string | null => safeHref(story.links[0]?.url ?? '')
-
-// A community post (Hacker News) points at somebody else's page and keeps its
-// discussion elsewhere; an outlet's own article has its comments on its own site.
-const pointsElsewhere = (link: StoryLink): boolean => Boolean(link.discussion) && hostOf(link.discussion as string) !== hostOf(link.url)
-
-// The sources of the stories a point cites: one per story, its first report
-// (labs come first in a story's list, community posts last), each address
-// once. A story known only from a community post leads to the page that post
-// is about, so the link is named after that page's site, not after the
-// community. Two links with the same name are numbered.
-export function sourcesOf(storyIds: number[], stories: Map<number, Story>, max = MAX_SOURCES): SourceRef[] {
-  const refs: SourceRef[] = []
-  for (const id of storyIds) {
-    const story = stories.get(id)
-    const link = story?.links[0]
-    const href = story ? firstSource(story) : null
-    if (!story || !link || !href || refs.some((ref) => ref.href === href)) continue
-    refs.push({ href, label: pointsElsewhere(link) ? hostOf(href) : link.name, story: story.title })
-    if (refs.length === max) break
-  }
-  const seen = new Map<string, number>()
-  return refs.map((ref) => {
-    const count = (seen.get(ref.label) ?? 0) + 1
-    seen.set(ref.label, count)
-    return count === 1 ? ref : { ...ref, label: `${ref.label} (${count})` }
-  })
-}
 
 // A text cut at a word for a page description: search engines show about this much.
 export function excerpt(text: string, max = 200): string {

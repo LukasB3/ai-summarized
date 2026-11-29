@@ -20,6 +20,11 @@ export const levelOf = (impact: number): Level => IMPACT_LEVELS.find((level) => 
 // As written on a story's tag.
 export const LEVEL_NAMES: Record<Level, string> = { minor: 'Minor', notable: 'Notable', major: 'Major', 'field-changing': 'Field-changing' }
 
+// How many stories reached each level, the highest level first; levels nobody reached are left out.
+export function levelCounts(impacts: number[]): { level: Level; count: number }[] {
+  return IMPACT_LEVELS.map(({ name }) => ({ level: name, count: impacts.filter((impact) => levelOf(impact) === name).length })).filter((entry) => entry.count > 0)
+}
+
 // What a list can be ordered by. The score is the default.
 export const RANK_KEYS = ['score', 'impact', 'fit'] as const
 export type RankKey = (typeof RANK_KEYS)[number]

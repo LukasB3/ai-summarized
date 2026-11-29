@@ -13,12 +13,3 @@ export function ExternalLink({ href, about, children }: { href: string; about?: 
     </a>
   )
 }
-
-// The mark for "leaves this site", drawn to sit on the text's baseline.
-export function OutArrow() {
-  return (
-    <svg className="out-arrow" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
-      <path d="M4 2.75h5.25V8M9.25 2.75 2.75 9.25" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  )
-}

@@ -36,14 +36,7 @@ export interface Story {
   source_count: number
 }
 
-// A theme of a weekly review with the stories it rests on.
-export interface Point {
-  title: string
-  text: string
-  story_ids: number[]
-}
-
-// A piece of a day's summary: plain text, or the words that name a development
+// A piece of the summary of a day or a week: plain text, or the words that name a development
 // together with the story they come from.
 export interface Piece {
   text: string
@@ -65,6 +58,8 @@ export interface DayEntry {
   day: string
   story_count: number
   headline: string | null
+  // The impact of each of its stories, highest first.
+  impacts: number[]
 }
 
 export interface Review {
@@ -72,10 +67,10 @@ export interface Review {
   week_start: string
   week_end: string
   headline: string
+  // The summary as one plain text. Reviews written before the summary had links have only this.
   overview: string
-  themes: Point[]
-  watch: string
-  story_count: number
+  // The summary as paragraphs of pieces; empty for those older reviews.
+  summary: Piece[][]
 }
 
 export interface WeekEntry {
@@ -83,6 +78,8 @@ export interface WeekEntry {
   week_start: string
   week_end: string
   headline: string
+  // The impact of every story of the week.
+  impacts: number[]
 }
 
 export interface SourceStatus {

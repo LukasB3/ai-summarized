@@ -3,7 +3,6 @@
 // instead of the page failing there.
 import 'server-only'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { MAX_SOURCES } from './format'
 import { WEEK_TOP, weekTop } from './rank'
 import { SAMPLE_DIGESTS, SAMPLE_REVIEW, SAMPLE_SOURCES, SAMPLE_STORIES } from './sample'
 import type { DayEntry, Digest, Review, SourceStatus, Story, WeekEntry } from './types'
@@ -38,9 +37,9 @@ const byScore = (a: Story, b: Story): number => b.score - a.score || a.id - b.id
 
 export async function days(): Promise<DayEntry[]> {
   if (useSample) {
-    return SAMPLE_DIGESTS.map((digest) => ({ day: digest.day, story_count: SAMPLE_STORIES.filter((story) => story.day === digest.day).length, headline: digest.headline }))
+    return SAMPLE_DIGESTS.map((digest) => ({ day: digest.day, story_count: SAMPLE_STORIES.filter((story) => story.day === digest.day).length, headline: digest.headline, impacts: SAMPLE_STORIES.filter((story) => story.day === digest.day).map((story) => story.impact).sort((a, b) => b - a) }))
   }
-  return must(await db().from('days').select('day, story_count, headline').order('day', { ascending: false }).limit(1000), 'the list of days') as DayEntry[]
+  return must(await db().from('days').select('day, story_count, headline, impacts').order('day', { ascending: false }).limit(1000), 'the list of days') as DayEntry[]
 }
 
 export interface DayPage {
@@ -83,37 +82,42 @@ export async function latestDay(): Promise<string | null> {
 
 // --- weeks -------------------------------------------------------------------
 
+// A week with the impacts of its stories, taken from its days.
+const withImpacts = (week: Omit<WeekEntry, 'impacts'>, all: DayEntry[]): WeekEntry => ({
+  ...week,
+  impacts: all.filter((entry) => entry.day >= week.week_start && entry.day <= week.week_end).flatMap((entry) => entry.impacts),
+})
+
 export async function weeks(): Promise<WeekEntry[]> {
-  if (useSample) return [SAMPLE_REVIEW]
-  return must(await db().from('reviews').select('week, week_start, week_end, headline').order('week', { ascending: false }).limit(300), 'the list of weeks') as WeekEntry[]
+  if (useSample) return [withImpacts(SAMPLE_REVIEW, await days())]
+  const [list, all] = await Promise.all([db().from('reviews').select('week, week_start, week_end, headline').order('week', { ascending: false }).limit(300), days()])
+  return (must(list, 'the list of weeks') as Omit<WeekEntry, 'impacts'>[]).map((week) => withImpacts(week, all))
 }
 
 export interface WeekPage {
   review: Review
-  // The stories whose sources the themes link to, by id.
-  cited: Map<number, Story>
+  // The stories the summary's links lead to.
+  linked: Story[]
   // The week's most important stories, best first.
   top: Story[]
 }
 
-// The stories a theme's source links can come from. Older reviews cite up to
-// seven stories per theme; the page links the first few.
-const citedIds = (review: Review): number[] => [...new Set(review.themes.flatMap((theme) => theme.story_ids.slice(0, MAX_SOURCES)))]
+const linkedIds = (review: Review): number[] => [...new Set(review.summary.flatMap((paragraph) => paragraph.flatMap((piece) => (piece.story_id === undefined ? [] : [piece.story_id]))))]
 
 export async function weekPage(week: string): Promise<WeekPage | null> {
   if (useSample) {
     if (week !== SAMPLE_REVIEW.week) return null
     const ofWeek = SAMPLE_STORIES.filter((story) => story.day >= SAMPLE_REVIEW.week_start && story.day <= SAMPLE_REVIEW.week_end)
-    return { review: SAMPLE_REVIEW, cited: new Map(SAMPLE_STORIES.map((story) => [story.id, story])), top: weekTop(ofWeek) }
+    return { review: SAMPLE_REVIEW, linked: SAMPLE_STORIES, top: weekTop(ofWeek) }
   }
-  const review = must(await db().from('reviews').select('week, week_start, week_end, headline, overview, themes, watch, story_count').eq('week', week).maybeSingle(), 'the review') as Review | null
+  const review = must(await db().from('reviews').select('week, week_start, week_end, headline, overview, summary').eq('week', week).maybeSingle(), 'the review') as Review | null
   if (!review) return null
   const ofWeek = () => db().from('stories').select(STORY_COLUMNS).gte('day', review.week_start).lte('day', review.week_end)
   const best = (stories: ReturnType<typeof ofWeek>) => stories.order('score', { ascending: false }).order('id', { ascending: true }).limit(WEEK_TOP.atMost)
-  const ids = citedIds(review)
+  const ids = linkedIds(review)
   // Everything weekTop can choose from: the week's best by score, and its
   // stories of major impact, which a low fit can keep out of the first list.
-  const [cited, byScore, heavy] = await Promise.all([
+  const [linked, byScore, heavy] = await Promise.all([
     ids.length > 0 ? db().from('stories').select(STORY_COLUMNS).in('id', ids) : Promise.resolve({ data: [], error: null }),
     best(ofWeek()),
     best(ofWeek().gte('impact', WEEK_TOP.impact)),
@@ -121,7 +125,7 @@ export async function weekPage(week: string): Promise<WeekPage | null> {
   const candidates = new Map([...(must(byScore, 'the best stories of the week') as Story[]), ...(must(heavy, 'the major stories of the week') as Story[])].map((story) => [story.id, story]))
   return {
     review,
-    cited: new Map((must(cited, 'the stories of the review') as Story[]).map((story) => [story.id, story])),
+    linked: must(linked, 'the stories of the review') as Story[],
     top: weekTop([...candidates.values()]),
   }
 }
