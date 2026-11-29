@@ -133,7 +133,7 @@ describe('freshness', () => {
 })
 
 describe('ranking', () => {
-  const outlet = (sourceId: string, weight: number, points = 0) => ({ sourceId, category: 'press' as const, weight, points })
+  const outlet = (sourceId: string, weight: number, points = 0, publisher = sourceId) => ({ sourceId, publisher, category: 'press' as const, weight, points })
   it('gives nothing for a single outlet and more for each doubling', () => {
     expect(coverageBonus([outlet('a', 1)])).toBe(0)
     expect(coverageBonus([outlet('a', 1), outlet('b', 1)])).toBe(3)
@@ -143,6 +143,12 @@ describe('ranking', () => {
     expect(coverageBonus([outlet('a', 1), outlet('a', 1)])).toBe(0)
     expect(coverageBonus([outlet('a', 1), outlet('hn', 0, 650)])).toBe(3)
     expect(coverageBonus([outlet('hn', 0, 120)])).toBe(1)
+  })
+  it('counts the channels of one company as one outlet, with the highest of their weights', () => {
+    const ownChannels = [outlet('lab-news', 1, 0, 'lab'), outlet('lab-blog', 1, 0, 'lab'), outlet('lab-releases', 0.5, 0, 'lab')]
+    expect(coverageBonus(ownChannels)).toBe(0)
+    expect(coverageBonus([...ownChannels, outlet('press', 1)])).toBe(3)
+    expect(coverageBonus([outlet('lab-releases', 0.5, 0, 'lab'), outlet('lab-news', 1, 0, 'lab'), outlet('press', 1)])).toBe(3)
   })
   it('never exceeds 10', () => {
     const many = Array.from({ length: 40 }, (_, index) => outlet(`s${index}`, 1))
@@ -183,5 +189,17 @@ describe('provenance', () => {
     expect(result.sourceCount).toBe(3)
     // Two outlets of weight 1 give 3, and 320 points on Hacker News add 2.
     expect(result.coverage).toBe(5)
+  })
+  it('lists both channels of a company and counts them as one outlet', () => {
+    const own: Record<string, Source> = {
+      ...sources,
+      codex: { id: 'codex', name: 'Codex releases', kind: 'feed', url: '', siteUrl: '', category: 'releases', weight: 0.5, publisher: 'openai' },
+      openai: { ...(sources.openai as Source), publisher: 'openai' },
+    }
+    const twice = [item(1, 'openai', 'https://openai.com/x'), item(2, 'codex', 'https://github.com/openai/codex/releases/1')]
+    const alone = provenance(twice, (entry) => own[entry.source_id] as Source)
+    expect(alone).toMatchObject({ sourceCount: 2, coverage: 0 })
+    expect(alone.links.map((link) => link.source)).toEqual(['openai', 'codex'])
+    expect(provenance([...twice, item(3, 'verge', 'https://theverge.com/x')], (entry) => own[entry.source_id] as Source).coverage).toBe(3)
   })
 })

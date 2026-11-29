@@ -16,7 +16,8 @@ Each story gets two scores from 0 to 100, both judged against a fixed scale:
 - **Fit**: how well it matches the interest profile in `worker/profile.md`.
 
 The final score is `0.6 × impact + 0.4 × fit`, plus up to 10 points for
-coverage by several independent outlets.
+coverage by several independent outlets. A company's own channels (its news
+page, its blog, its release notes) count as one outlet.
 
 Impact also has a name, at the steps the scoring prompt gives the model: minor
 below 40, notable from 40, major from 70, field-changing from 90. A day is

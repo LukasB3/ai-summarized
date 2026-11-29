@@ -5,6 +5,8 @@ import type { SourceCategory } from './sources.js'
 
 export interface Outlet {
   sourceId: string
+  // The source's id, or the name several sources of one company share.
+  publisher: string
   category: SourceCategory
   weight: number
   points: number
@@ -30,21 +32,25 @@ export const clampScore = (value: number): number => (Number.isFinite(value) ? c
 
 // 0 to 10 points for a story that several independent outlets report, or that
 // practitioners pass around. One outlet gives nothing; each doubling of the
-// weighted outlet count adds 3. Hacker News points add up to 3, upvotes on a
-// daily paper up to 2.
+// weighted outlet count adds 3. A company's own channels (its news page, its
+// blog, its release notes) are one outlet, with the highest of their weights:
+// a company saying something twice is not coverage. Hacker News points add up
+// to 3, upvotes on a daily paper up to 2.
 export function coverageBonus(outlets: Outlet[]): number {
   const bySource = new Map<string, Outlet>()
   for (const outlet of outlets) {
     const known = bySource.get(outlet.sourceId)
     if (!known || outlet.points > known.points) bySource.set(outlet.sourceId, outlet)
   }
-  let weight = 0
+  const byPublisher = new Map<string, number>()
   let community = 0
   for (const outlet of bySource.values()) {
-    weight += outlet.weight
+    byPublisher.set(outlet.publisher, Math.max(byPublisher.get(outlet.publisher) ?? 0, outlet.weight))
     if (outlet.sourceId === 'hn') community += outlet.points >= 600 ? 3 : outlet.points >= 300 ? 2 : outlet.points >= 100 ? 1 : 0
     if (outlet.sourceId === 'hf-papers') community += outlet.points >= 150 ? 2 : outlet.points >= 50 ? 1 : 0
   }
+  let weight = 0
+  for (const share of byPublisher.values()) weight += share
   const breadth = weight > 1 ? 3 * Math.log2(weight) : 0
   return clampInt(breadth + community, 0, 10)
 }

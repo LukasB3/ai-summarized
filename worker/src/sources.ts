@@ -15,24 +15,36 @@ export interface Source {
   siteUrl: string
   category: SourceCategory
   weight: number
+  // Who is behind the source, where one company has several of them here. Its
+  // channels together count as one outlet: see coverageBonus in rank.ts.
+  publisher?: string
 }
 
-const feed = (id: string, name: string, category: SourceCategory, url: string, siteUrl: string, weight = 1): Source => ({
-  id, name, kind: 'feed', url, siteUrl, category, weight,
+type Extra = Pick<Source, 'publisher'>
+
+export const publisherOf = (source: Source): string => source.publisher ?? source.id
+
+const feed = (id: string, name: string, category: SourceCategory, url: string, siteUrl: string, weight = 1, extra: Extra = {}): Source => ({
+  id, name, kind: 'feed', url, siteUrl, category, weight, ...extra,
 })
 
-const releases = (repo: string, name: string): Source =>
-  feed(`gh-${repo.replace('/', '-').toLowerCase()}`, `${name} releases`, 'releases', `https://github.com/${repo}/releases.atom`, `https://github.com/${repo}`, 0.5)
+const releases = (repo: string, name: string, extra: Extra = {}): Source =>
+  feed(`gh-${repo.replace('/', '-').toLowerCase()}`, `${name} releases`, 'releases', `https://github.com/${repo}/releases.atom`, `https://github.com/${repo}`, 0.5, extra)
+
+const ANTHROPIC: Extra = { publisher: 'anthropic' }
+const OPENAI: Extra = { publisher: 'openai' }
+const GOOGLE: Extra = { publisher: 'google' }
+const HUGGING_FACE: Extra = { publisher: 'huggingface' }
 
 export const SOURCES: Source[] = [
   // Labs and vendors
-  { id: 'anthropic', name: 'Anthropic', kind: 'anthropic_news', url: 'https://www.anthropic.com/news', siteUrl: 'https://www.anthropic.com/news', category: 'lab', weight: 1 },
-  feed('openai', 'OpenAI', 'lab', 'https://openai.com/news/rss.xml', 'https://openai.com/news'),
-  feed('deepmind', 'Google DeepMind', 'lab', 'https://deepmind.google/blog/rss.xml', 'https://deepmind.google/blog'),
-  feed('google-ai', 'Google AI', 'lab', 'https://blog.google/technology/ai/rss/', 'https://blog.google/technology/ai'),
-  feed('google-research', 'Google Research', 'lab', 'https://research.google/blog/rss/', 'https://research.google/blog'),
+  { id: 'anthropic', name: 'Anthropic', kind: 'anthropic_news', url: 'https://www.anthropic.com/news', siteUrl: 'https://www.anthropic.com/news', category: 'lab', weight: 1, ...ANTHROPIC },
+  feed('openai', 'OpenAI', 'lab', 'https://openai.com/news/rss.xml', 'https://openai.com/news', 1, OPENAI),
+  feed('deepmind', 'Google DeepMind', 'lab', 'https://deepmind.google/blog/rss.xml', 'https://deepmind.google/blog', 1, GOOGLE),
+  feed('google-ai', 'Google AI', 'lab', 'https://blog.google/technology/ai/rss/', 'https://blog.google/technology/ai', 1, GOOGLE),
+  feed('google-research', 'Google Research', 'lab', 'https://research.google/blog/rss/', 'https://research.google/blog', 1, GOOGLE),
   feed('mistral', 'Mistral AI', 'lab', 'https://mistral.ai/rss.xml', 'https://mistral.ai/news'),
-  feed('huggingface', 'Hugging Face', 'lab', 'https://huggingface.co/blog/feed.xml', 'https://huggingface.co/blog'),
+  feed('huggingface', 'Hugging Face', 'lab', 'https://huggingface.co/blog/feed.xml', 'https://huggingface.co/blog', 1, HUGGING_FACE),
   feed('apple-ml', 'Apple Machine Learning Research', 'lab', 'https://machinelearning.apple.com/rss.xml', 'https://machinelearning.apple.com'),
   feed('nvidia', 'NVIDIA', 'lab', 'https://blogs.nvidia.com/feed/', 'https://blogs.nvidia.com'),
   feed('aws-ml', 'AWS Machine Learning', 'lab', 'https://aws.amazon.com/blogs/machine-learning/feed/', 'https://aws.amazon.com/blogs/machine-learning'),
@@ -59,7 +71,8 @@ export const SOURCES: Source[] = [
   feed('ahead-of-ai', 'Ahead of AI', 'people', 'https://magazine.sebastianraschka.com/feed', 'https://magazine.sebastianraschka.com', 0.8),
   feed('one-useful-thing', 'One Useful Thing', 'people', 'https://www.oneusefulthing.org/feed', 'https://www.oneusefulthing.org', 0.8),
 
-  // Research, alignment and safety
+  // Research, alignment and safety. The daily papers are other people's work
+  // that Hugging Face lists, so they are not one of its own channels.
   { id: 'hf-papers', name: 'Hugging Face Daily Papers', kind: 'hf_papers', url: 'https://huggingface.co/api/daily_papers?limit=50', siteUrl: 'https://huggingface.co/papers', category: 'research', weight: 0.8 },
   feed('alignment-forum', 'Alignment Forum', 'research', 'https://www.alignmentforum.org/feed.xml', 'https://www.alignmentforum.org', 0.8),
   feed('metr', 'METR', 'research', 'https://metr.org/feed.xml', 'https://metr.org/blog', 0.8),
@@ -68,10 +81,10 @@ export const SOURCES: Source[] = [
   feed('transformer', 'Transformer', 'press', 'https://www.transformernews.ai/feed', 'https://www.transformernews.ai', 0.8),
 
   // Releases of tools many people build on
-  releases('anthropics/claude-code', 'Claude Code'),
-  releases('openai/codex', 'Codex'),
+  releases('anthropics/claude-code', 'Claude Code', ANTHROPIC),
+  releases('openai/codex', 'Codex', OPENAI),
   releases('ollama/ollama', 'Ollama'),
-  releases('huggingface/transformers', 'Transformers'),
+  releases('huggingface/transformers', 'Transformers', HUGGING_FACE),
   releases('vllm-project/vllm', 'vLLM'),
   releases('langchain-ai/langgraph', 'LangGraph'),
 ]
