@@ -24,6 +24,13 @@ describe('canonicalUrl', () => {
       expect(canonicalUrl(bad)).toBeNull()
     }
   })
+  it('gives every version of an arXiv paper one address', () => {
+    expect(canonicalUrl('https://arxiv.org/abs/2611.25170v2')).toBe('https://arxiv.org/abs/2611.25170')
+    expect(canonicalUrl('http://www.arxiv.org/pdf/hep-th/9901001v12')).toBe('http://www.arxiv.org/pdf/hep-th/9901001')
+    expect(canonicalUrl('https://arxiv.org/abs/2611.25170')).toBe('https://arxiv.org/abs/2611.25170')
+    // Elsewhere an address may end like a version and mean something else.
+    expect(canonicalUrl('https://example.com/abs/release-v2')).toBe('https://example.com/abs/release-v2')
+  })
 })
 
 describe('urlKey', () => {

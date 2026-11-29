@@ -5,6 +5,11 @@
 
 const TRACKING = /^(utm_\w+|fbclid|gclid|dclid|msclkid|mc_cid|mc_eid|ref|ref_src|igshid|_hsenc|_hsmi|mkt_tok|cmpid|ncid|guccounter|guce_referrer|guce_referrer_sig|smid|ocid)$/i
 
+// arXiv puts a paper's version at the end of its address (/abs/2611.25170v2).
+// Every version is the same paper, and the address without one shows the latest.
+const ARXIV_HOST = /^(www\.|export\.)?arxiv\.org$/
+const ARXIV_VERSION = /^(\/(?:abs|pdf|html)\/.+?)v\d+$/
+
 export function canonicalUrl(raw: string, base?: string): string | null {
   // An empty address would resolve to the base itself: an entry without a
   // link must not end up linking to its feed.
@@ -23,6 +28,7 @@ export function canonicalUrl(raw: string, base?: string): string | null {
   }
   url.searchParams.sort()
   if (url.pathname.length > 1 && url.pathname.endsWith('/')) url.pathname = url.pathname.slice(0, -1)
+  if (ARXIV_HOST.test(url.hostname)) url.pathname = url.pathname.replace(ARXIV_VERSION, '$1')
   return url.toString()
 }
 
