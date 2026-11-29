@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { extractArticle } from '../src/article.js'
-import { hnQueryUrl, parseAnthropicNews, parseHfPapers, parseHnHits } from '../src/collect/special.js'
+import { hnQueryUrl, parseAnthropicPage, parseHfPapers, parseHnHits } from '../src/collect/special.js'
 import { parseFeed } from '../src/feeds.js'
 
 describe('parseFeed', () => {
@@ -92,14 +92,34 @@ describe("Anthropic's news page", () => {
     <li data-listing-row="c"><div><a href="/news/no-title"></a></div></li>
   </ul></body></html>`
   it('reads rows with link, heading, teaser and date', () => {
-    const items = parseAnthropicNews(html, 'https://www.anthropic.com/news')
+    const items = parseAnthropicPage(html, 'https://www.anthropic.com/news')
     expect(items).toHaveLength(2)
     expect(items[0]).toMatchObject({ url: 'https://www.anthropic.com/news/first-post', title: 'First post', excerpt: 'Teaser of the first post.' })
     expect(items[0]?.publishedAt?.toISOString()).toBe('2026-11-20T12:00:00.000Z')
     expect(items[1]).toMatchObject({ url: 'https://www.anthropic.com/claude-something', excerpt: null })
   })
   it('finds nothing when the page has another shape', () => {
-    expect(parseAnthropicNews('<html><body><a href="/news/x">X</a></body></html>', 'https://www.anthropic.com/news')).toEqual([])
+    expect(parseAnthropicPage('<html><body><a href="/news/x">X</a></body></html>', 'https://www.anthropic.com/news')).toEqual([])
+  })
+})
+
+describe("Anthropic's research page", () => {
+  // A row is an article here, and starts with a link to its section.
+  const html = `<html><body><main>
+    <article data-listing-row="a"><header><div><button aria-label="Related to Moving the API"><svg><use href="#more"></use></svg></button></div><p><a href="/engineering">Engineering</a></p><time>Nov 25, 2026</time></header><figure></figure><div><h3 data-component="Headline"><a href="/research/moving-the-api">Moving the API </a></h3><p>How we moved the API.</p></div></article>
+    <article data-listing-row="b"><header><time>Nov 13, 2026</time></header><div><h3><a href="/research/safety-evaluations">Safety evaluations</a></h3></div></article>
+    <article data-listing-row="c"><header><p><a href="/science">Science</a></p><time>Nov 9, 2026</time></header><div><h3>A heading without a link</h3></div></article>
+  </main></body></html>`
+  it('takes the link from the heading, not the one to the section', () => {
+    const items = parseAnthropicPage(html, 'https://www.anthropic.com/research')
+    expect(items.map((item) => item.url)).toEqual(['https://www.anthropic.com/research/moving-the-api', 'https://www.anthropic.com/research/safety-evaluations'])
+    expect(items[0]).toMatchObject({ title: 'Moving the API', excerpt: 'How we moved the API.' })
+    expect(items[0]?.publishedAt?.toISOString()).toBe('2026-11-25T12:00:00.000Z')
+  })
+  it('does not take the name of the section for the teaser', () => {
+    const [first, second] = parseAnthropicPage(html.replace('<p>How we moved the API.</p>', ''), 'https://www.anthropic.com/research')
+    expect(first?.excerpt).toBeNull()
+    expect(second?.excerpt).toBeNull()
   })
 })
 

@@ -3,7 +3,7 @@ import type { RawItem } from '../feeds.js'
 import { clip, plainText } from '../text.js'
 import { canonicalUrl } from '../url.js'
 
-// The three sources that are not feeds.
+// The sources that are not feeds.
 
 // --- Hacker News, through the Algolia search API -------------------------
 // Stories above a points threshold that match one of a few search words. The
@@ -78,19 +78,26 @@ export function parseHfPapers(json: string): RawItem[] {
   return items
 }
 
-// --- Anthropic's news page, which has no feed -------------------------------
-// The only scraped source. Each entry is a list row with a link, a heading, a
-// teaser and a date. When the page changes shape this finds nothing, which
-// the caller reports as an error instead of silently returning an empty list.
+// --- Anthropic's news and research pages, which have no feed ----------------
+// The only scraped pages. Each entry is a row with a heading, a link, a teaser
+// and a date: a list item on the news page, an article on the research page.
+// When a page changes shape this finds nothing, which the caller reports as
+// an error instead of silently returning an empty list.
 
-export function parseAnthropicNews(html: string, pageUrl: string): RawItem[] {
+export function parseAnthropicPage(html: string, pageUrl: string): RawItem[] {
   const { document } = parseHTML(html)
   const items: RawItem[] = []
-  for (const row of document.querySelectorAll('li[data-listing-row]')) {
-    const url = canonicalUrl(row.querySelector('a[href]')?.getAttribute('href') ?? '', pageUrl)
-    const title = (row.querySelector('h3')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+  for (const row of document.querySelectorAll('[data-listing-row]')) {
+    const heading = row.querySelector('h3')
+    // The entry's link is inside the heading or around it. A row on the
+    // research page starts with another link, to the section it belongs to,
+    // and that section's name in a paragraph of the row's header.
+    const link = heading?.querySelector('a[href]') ?? heading?.closest('a[href]')
+    const url = canonicalUrl(link?.getAttribute('href') ?? '', pageUrl)
+    const title = (heading?.textContent ?? '').replace(/\s+/g, ' ').trim()
     if (!url || !title) continue
-    const teaser = (row.querySelector('p')?.textContent ?? '').replace(/\s+/g, ' ').trim()
+    const paragraph = [...row.querySelectorAll('p')].find((candidate) => !candidate.closest('header'))
+    const teaser = (paragraph?.textContent ?? '').replace(/\s+/g, ' ').trim()
     const date = new Date(`${row.querySelector('time')?.textContent ?? ''} 12:00 UTC`)
     items.push({
       url,
