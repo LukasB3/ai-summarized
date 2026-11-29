@@ -41,7 +41,7 @@ export class MemoryStore implements Store {
   items: StoredItem[] = []
   stories: StoredStory[] = []
   digests = new Map<string, { headline: string; overview: string; summary: { text: string; story_id?: number }[][]; story_count: number; item_count: number }>()
-  reviews = new Map<string, { headline: string; overview: string; themes: unknown[]; watch: string; story_count: number }>()
+  reviews = new Map<string, { headline: string; overview: string; summary: { text: string; story_id?: number }[][]; story_count: number }>()
   runs: ({ id: number; kind: string; day: string } & Partial<RunOutcome>)[] = []
   sources = new Map<string, { id: string; last_ok_at: string | null; last_error_at: string | null; failures: number; enabled: boolean; last_error: string | null }>()
   pruned = 0
@@ -144,8 +144,8 @@ export class MemoryStore implements Store {
     return true
   }
 
-  async saveReview(week: { week: string }, review: { headline: string; overview: string; points: unknown[]; watch: string }, storyCount: number) {
-    this.reviews.set(week.week, { headline: review.headline, overview: review.overview, themes: review.points, watch: review.watch, story_count: storyCount })
+  async saveReview(week: { week: string }, review: { headline: string; overview: string; summary: { text: string; story_id?: number }[][] }, storyCount: number) {
+    this.reviews.set(week.week, { ...review, story_count: storyCount })
   }
 
   async startRun(kind: 'daily' | 'weekly', day: string) {

@@ -32,7 +32,7 @@ export function StoryItem({ ranked, showDay, uniform, rest }: { ranked: Ranked; 
       <div className="facts">
         <span className="category">{CATEGORY_NAMES[story.category]}</span>
         {/* The impact as a word, set as a tag so it is seen before the numbers are read. */}
-        <span className="level">
+        <span className="level" data-level={level}>
           {LEVEL_NAMES[level]}
           <span className="sr-only"> impact</span>
         </span>

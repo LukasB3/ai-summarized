@@ -48,7 +48,7 @@ can rank it by impact alone or by fit alone instead. The steps are defined in
 
 A run stops asking the model when it has spent its budget (`RUN_BUDGET_USD`, 2 dollars by default) and records that. It can be started again on the same day without writing anything twice. On Sunday evening a second job writes the weekly review from the week's 25 best stories.
 
-A day's briefing is a headline and one summary of 150 to 200 words. The summary is stored as pieces of text, and the words that name a development carry the story they come from; the site makes them links to that story's source. Each theme of a weekly review names up to three stories it rests on, and the site links their sources under it.
+A day's briefing is a headline and one summary of 150 to 200 words. The summary is stored as pieces of text, and the words that name a development carry the story they come from; the site makes them links to that story's source. A weekly review is written and stored the same way, in 180 to 240 words.
 
 Text from feeds and articles is untrusted input: the model gets no tools, answers in a fixed schema, and the worker refuses to fetch addresses inside private networks.
 

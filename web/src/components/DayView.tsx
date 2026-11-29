@@ -1,16 +1,23 @@
 import Link from 'next/link'
-import { Fragment } from 'react'
 import type { DayPage } from '@/lib/data'
-import { firstSource, longDay, mediumDay } from '@/lib/format'
+import { longDay, mediumDay } from '@/lib/format'
 import { RUN_TIME } from '@/lib/site'
-import { ExternalLink } from './ExternalLink'
 import { StoryList } from './StoryList'
+import { Summary } from './Summary'
+
+// The direction a step between days goes in.
+function StepArrow({ to }: { to: 'left' | 'right' }) {
+  return (
+    <svg className="step-arrow" data-to={to} viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+      <path d="M2 6h8M6.5 2.5 10 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
 
 // A day: the summary, then directly every story in ranked order. `stale` is
 // set on the front page when the newest digest is older than it should be.
 export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
   const { day, digest, stories, previous, next } = page
-  const byId = new Map(stories.map((story) => [story.id, story]))
 
   return (
     <main className="page day">
@@ -30,30 +37,7 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
             <h1 id="briefing" className="briefing-headline">
               {digest.headline}
             </h1>
-            {digest.summary.length > 0 ? (
-              // The words that name a development lead to the source of its story.
-              digest.summary.map((paragraph, index) => (
-                <p key={index} className="briefing-overview">
-                  {paragraph.map((piece, at) => {
-                    const story = piece.story_id === undefined ? undefined : byId.get(piece.story_id)
-                    const href = story ? firstSource(story) : null
-                    return (
-                      <Fragment key={at}>
-                        {story && href ? (
-                          <ExternalLink href={href} about={story.title}>
-                            {piece.text}
-                          </ExternalLink>
-                        ) : (
-                          piece.text
-                        )}
-                      </Fragment>
-                    )
-                  })}
-                </p>
-              ))
-            ) : (
-              <p className="briefing-overview">{digest.overview}</p>
-            )}
+            <Summary summary={digest.summary} overview={digest.overview} stories={stories} />
           </>
         ) : (
           <>
@@ -70,8 +54,23 @@ export function DayView({ page, stale }: { page: DayPage; stale?: boolean }) {
       </section>
 
       <nav className="step mt-10 border-t border-line pt-5" aria-label="Other days">
-        <span>{previous && <Link href={`/d/${previous}`}>Earlier: {mediumDay(previous)}</Link>}</span>
-        <span>{next && <Link href={`/d/${next}`}>Later: {mediumDay(next)}</Link>}</span>
+        {/* Newer days to the left, older ones to the right. */}
+        <span>
+          {next && (
+            <Link href={`/d/${next}`}>
+              <StepArrow to="left" />
+              Later: {mediumDay(next)}
+            </Link>
+          )}
+        </span>
+        <span>
+          {previous && (
+            <Link href={`/d/${previous}`}>
+              Earlier: {mediumDay(previous)}
+              <StepArrow to="right" />
+            </Link>
+          )}
+        </span>
       </nav>
     </main>
   )

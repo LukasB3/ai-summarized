@@ -208,10 +208,11 @@ export class Db {
     return rows.length > 0
   }
 
+  // themes and watch are from the reviews before 2026-11-29; the columns are still there.
   async saveReview(week: Week, review: Review, storyCount: number, model: string): Promise<void> {
     const row = {
       week: week.week, week_start: week.start, week_end: week.end,
-      headline: review.headline, overview: review.overview, themes: review.points, watch: review.watch,
+      headline: review.headline, overview: review.overview, summary: review.summary, themes: [], watch: '',
       story_count: storyCount, model, updated_at: new Date().toISOString(),
     }
     must(await this.client.from('reviews').upsert(row, { onConflict: 'week' }).select('week'), 'save review')

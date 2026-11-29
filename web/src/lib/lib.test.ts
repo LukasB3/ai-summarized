@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { berlinDay, dayAndTime, excerpt, firstSource, hostOf, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, outletsOf, safeHref, sourcesOf, weekName, weekRange } from './format'
-import { headlineWeight, levelOf, rankBy, shownAtFirst, weekTop } from './rank'
+import { berlinDay, dayAndTime, excerpt, firstSource, isDay, isWeek, linkTarget, listing, longDay, mediumDay, monthOf, outletsOf, safeHref, weekName, weekRange } from './format'
+import { headlineWeight, levelCounts, levelOf, rankBy, shownAtFirst, weekTop } from './rank'
 import type { Story, StoryLink } from './types'
 
 const story = (id: number, impact: number, fit: number, score: number, links: StoryLink[] = []): Story => ({
@@ -111,35 +111,22 @@ test('headline weight follows impact', () => {
   assert.equal(headlineWeight(250), 800)
 })
 
-test('a point links to the first source of each story it cites, at most three', () => {
-  const link = (source: string, name: string, url: string, discussion?: string): StoryLink => ({ source, name, title: 't', url, ...(discussion ? { discussion } : {}) })
-  const stories = new Map(
-    [
-      story(1, 50, 50, 50, [link('google', 'Google Research', 'https://research.google/blog/x'), link('verge', 'The Verge', 'https://www.theverge.com/x')]),
-      // Known only from a community post: the link leads to the page it is about, and says so.
-      story(2, 50, 50, 50, [link('hn', 'Hacker News', 'https://www.example.org/post', 'https://news.ycombinator.com/item?id=1')]),
-      // An outlet whose feed names its own comment page is still that outlet.
-      story(3, 50, 50, 50, [link('decoder', 'The Decoder', 'https://the-decoder.com/a', 'https://the-decoder.com/a#comments')]),
-      story(4, 50, 50, 50, [link('decoder', 'The Decoder', 'https://the-decoder.com/b')]),
-      story(5, 50, 50, 50, [link('decoder', 'The Decoder', 'javascript:alert(1)')]),
-      story(6, 50, 50, 50, []),
-    ].map((entry) => [entry.id, entry]),
-  )
-  assert.deepEqual(sourcesOf([1, 2], stories), [
-    { href: 'https://research.google/blog/x', label: 'Google Research', story: 'Story 1' },
-    { href: 'https://www.example.org/post', label: 'example.org', story: 'Story 2' },
+test('the words of a summary lead to the first source of their story', () => {
+  const link = (source: string, name: string, url: string): StoryLink => ({ source, name, title: 't', url })
+  assert.equal(firstSource(story(1, 50, 50, 50, [link('google', 'Google Research', 'https://research.google/blog/x'), link('verge', 'The Verge', 'https://www.theverge.com/x')])), 'https://research.google/blog/x')
+  assert.equal(firstSource(story(5, 50, 50, 50, [link('decoder', 'The Decoder', 'javascript:alert(1)')])), null)
+  assert.equal(firstSource(story(6, 50, 50, 50, [])), null)
+})
+
+test('a day or a week counts its stories by level, the highest first', () => {
+  assert.deepEqual(levelCounts([95, 72, 70, 40, 39, 0]), [
+    { level: 'field-changing', count: 1 },
+    { level: 'major', count: 2 },
+    { level: 'notable', count: 1 },
+    { level: 'minor', count: 2 },
   ])
-  // Two stories from one outlet are told apart; unknown stories, bad addresses and stories without a source are skipped.
-  assert.deepEqual(sourcesOf([99, 5, 6, 3, 4], stories).map((ref) => ref.label), ['The Decoder', 'The Decoder (2)'])
-  assert.deepEqual(sourcesOf([1, 2, 3, 4], stories).map((ref) => ref.label), ['Google Research', 'example.org', 'The Decoder'])
-  // The same page cited through two stories is linked once.
-  assert.equal(sourcesOf([1, 1], stories).length, 1)
-  // The words of a summary that name a story lead to the same place.
-  assert.equal(firstSource(stories.get(1) as Story), 'https://research.google/blog/x')
-  assert.equal(firstSource(stories.get(5) as Story), null)
-  assert.equal(firstSource(stories.get(6) as Story), null)
-  assert.equal(hostOf('https://www.theverge.com/x'), 'theverge.com')
-  assert.equal(hostOf('not an address'), 'not an address')
+  assert.deepEqual(levelCounts([55, 41]), [{ level: 'notable', count: 2 }])
+  assert.deepEqual(levelCounts([]), [])
 })
 
 test('a description is cut at a word', () => {
