@@ -182,42 +182,6 @@
     margin-top: 0.875rem;
   }
 
-  /* Where a theme of the week can be read: links that leave the site. */
-  .sources {
-    margin-top: 0.5rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.125rem 0.875rem;
-    font-size: 0.875rem;
-    line-height: 1.45;
-    color: var(--slate);
-  }
-
-  .sources a {
-    color: var(--ink);
-    font-weight: 500;
-    white-space: nowrap;
-  }
-
-  .out-arrow {
-    display: inline-block;
-    width: 0.6875em;
-    height: 0.6875em;
-    margin-left: 0.25em;
-    color: var(--slate);
-  }
-
-  a:hover > .out-arrow {
-    color: currentColor;
-  }
-
-  /* A theme of the weekly review. */
-  .theme {
-    padding-block: 1rem 2rem;
-    border-top: 2px solid var(--ink);
-  }
-
   /* --- the ranked list ----------------------------------------------------- */
 
   /* The head of a list: its title, what it is ranked by, and the categories. */
@@ -493,18 +457,18 @@
     white-space: nowrap;
   }
 
-  .story[data-level='minor'] .level {
+  .level[data-level='minor'] {
     border-color: var(--line);
     font-weight: 500;
     color: var(--slate);
   }
 
-  .story[data-level='major'] .level {
+  .level[data-level='major'] {
     border-color: var(--signal-text);
     color: var(--signal-text);
   }
 
-  .story[data-level='field-changing'] .level {
+  .level[data-level='field-changing'] {
     border-color: var(--signal-text);
     background: var(--signal-text);
     color: var(--paper);
@@ -600,6 +564,30 @@
     font-variant-numeric: tabular-nums;
   }
 
+  /* How heavy a day or a week was, under its line in the archive and the list of weeks. */
+  .levels {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 0.375rem;
+  }
+
+  .levels .count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 500;
+    opacity: 0.75;
+  }
+
+  .rows .levels {
+    margin-top: 0.375rem;
+  }
+
+  .day-facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.25rem 0.625rem;
+  }
+
   .notice {
     padding: 0.75rem 1rem;
     border-left: 3px solid var(--signal);
@@ -640,7 +628,20 @@
   }
 
   .step a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
     text-decoration: none;
+  }
+
+  .step-arrow {
+    flex: none;
+    width: 0.75em;
+    height: 0.75em;
+  }
+
+  .step-arrow[data-to='left'] {
+    transform: scaleX(-1);
   }
 
   .step a:hover {

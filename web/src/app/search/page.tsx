@@ -45,8 +45,7 @@ export default async function Search({ searchParams }: Props) {
         <button type="submit">Search</button>
       </form>
       <p className="quiet mt-2 max-w-xl">
-        Ask a question or type a few words: a model, a company, a topic. Stories that cover more of what you asked come first, then a few that are about
-        the same thing in other words. A phrase in quotes must appear as written; a minus before a word excludes it.
+        Finds stories by their words and, through vector search, by their meaning.
       </p>
 
       {failed && <p className="notice mt-8">The search could not be run just now. Try again in a moment.</p>}

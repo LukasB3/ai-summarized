@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { days } from '@/lib/data'
+import { Levels } from '@/components/Levels'
 import { mediumDay, monthOf } from '@/lib/format'
 import type { DayEntry } from '@/lib/types'
 
@@ -31,11 +32,14 @@ export default async function Archive() {
                 </time>
                 <span>
                   <Link href={`/d/${entry.day}`}>{entry.headline ?? `${entry.story_count} ${entry.story_count === 1 ? 'story' : 'stories'}`}</Link>
-                  {entry.headline && (
-                    <span className="quiet block">
-                      {entry.story_count} {entry.story_count === 1 ? 'story' : 'stories'}
-                    </span>
-                  )}
+                  <span className="quiet day-facts">
+                    <Levels impacts={entry.impacts} show="top" />
+                    {entry.headline && (
+                      <span>
+                        {entry.story_count} {entry.story_count === 1 ? 'story' : 'stories'}
+                      </span>
+                    )}
+                  </span>
                 </span>
               </li>
             ))}

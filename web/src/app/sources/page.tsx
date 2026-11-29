@@ -30,8 +30,15 @@ export default async function Sources() {
     <main className="page py-10">
       <h1 className="page-title">Sources</h1>
       <p className="prose-text mt-4 max-w-xl">
-        The digest reads these {all.length} sources every morning, through their feeds wherever they have one. Only titles, our own summaries and links are
-        shown here; the articles stay where they were published.
+        Every morning this site reads these {all.length} sources, through their feeds wherever they have one, merges reports about the same event into one
+        story, and has Claude summarise and score each one. Only titles, our own summaries and links are shown here; the articles stay where they were
+        published.
+      </p>
+      <p className="prose-text mt-4 max-w-xl">
+        Impact is how much a story changes the field on its own, from 0 to 100: minor below 40, notable from 40, major from 70, field-changing from 90.
+        Fit is how well it matches the interests of the person who runs this site. The score is 60 percent impact, 40 percent fit, plus up to 10 points
+        when several outlets report it; stories are ranked by it unless you choose impact or fit. Summaries are written by a model and can be wrong; the
+        sources are linked under every story.
       </p>
       {all.length > 0 && <p className={failing > 0 ? 'notice mt-5' : 'quiet mt-3'}>{failing === 0 ? 'All sources could be read on the last run.' : `${failing} of ${all.length} could not be read on the last run.`} Times are Central European Time.</p>}
 
