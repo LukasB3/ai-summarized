@@ -78,7 +78,9 @@ The two secrets (`ANTHROPIC_API_KEY`, `SUPABASE_SECRET_KEY`) are stored on the s
 
 `web/` is a Next.js app on Vercel. It only reads: pages are rendered on the server from Supabase with the publishable key and rebuilt at most every five minutes. The browser talks to nobody but the site itself: no cookies, no analytics, fonts served from here.
 
-A headline's weight follows its impact score and its size the impact's name, so a day reads from heavy to light. A long day shows its first twelve stories and opens the rest on request. Ranking, category filter and that fold run in the browser and keep nothing on the device; without scripts the page shows every story by score.
+A story is a compact row: a block of one to four cells in the colour of its impact level, its rank, its title and one line of numbers. That line opens the summary, why it matters and the outlets; stories of major impact or more are open from the start. Every title has the same size. Above the list a strip shows the day as one cell per story, in the order of the list, and each cell leads to its story. A long day shows its first twelve stories and opens the rest on request. Ranking, category filter, the fold and what is open run in the browser and keep nothing on the device; without scripts the page shows every story by score, and each story still opens.
+
+The top of a day says what its run did: when it finished, how many sources it read, and how many entries it saw and how many of them were new. The figures come from `run_facts` (`supabase/migrations/0010_run_facts.sql`), a function that hands out these and nothing else from the private table of runs.
 
 A week's page lists the stories it is remembered for: a score of 70 or more or major impact, at least five, at most ten.
 

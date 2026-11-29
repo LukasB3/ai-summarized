@@ -1,8 +1,11 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { Fragment } from 'react'
+import { Band } from '@/components/Band'
+import { LevelKey } from '@/components/LevelBlock'
+import { Weight } from '@/components/Levels'
 import { days } from '@/lib/data'
-import { Levels } from '@/components/Levels'
-import { mediumDay, monthOf } from '@/lib/format'
+import { counted, mediumDay, monthOf } from '@/lib/format'
 import type { DayEntry } from '@/lib/types'
 
 export const revalidate = 300
@@ -16,36 +19,39 @@ export default async function Archive() {
     const month = monthOf(entry.day)
     months.set(month, [...(months.get(month) ?? []), entry])
   }
+  const stories = all.reduce((sum, entry) => sum + entry.story_count, 0)
 
   return (
-    <main className="page py-10">
-      <h1 className="page-title">Archive</h1>
-      {all.length === 0 && <p className="prose-text mt-4">No digest has been written yet.</p>}
-      {[...months].map(([month, entries]) => (
-        <section key={month} className="mt-9" aria-label={month}>
-          <h2 className="section-title pb-2">{month}</h2>
-          <ul className="rows">
-            {entries.map((entry) => (
-              <li key={entry.day}>
-                <time className="when" dateTime={entry.day}>
-                  {mediumDay(entry.day)}
-                </time>
-                <span>
-                  <Link href={`/d/${entry.day}`}>{entry.headline ?? `${entry.story_count} ${entry.story_count === 1 ? 'story' : 'stories'}`}</Link>
-                  <span className="quiet day-facts">
-                    <Levels impacts={entry.impacts} show="top" />
-                    {entry.headline && (
-                      <span>
-                        {entry.story_count} {entry.story_count === 1 ? 'story' : 'stories'}
-                      </span>
-                    )}
+    <main>
+      <Band aside={<LevelKey />}>
+        <h1 className="band-title">Archive</h1>
+        <ul className="band-facts">
+          <li>{counted(all.length, 'day', 'days')}</li>
+          <li>{counted(stories, 'story', 'stories')}</li>
+        </ul>
+      </Band>
+
+      <div className="sheet plain">
+        {all.length === 0 && <p className="prose-text">No digest has been written yet.</p>}
+        {[...months].map(([month, entries]) => (
+          <Fragment key={month}>
+            <h2 className="group-title">{month}</h2>
+            <ul className="rows">
+              {entries.map((entry) => (
+                <li key={entry.day}>
+                  <time className="when" dateTime={entry.day}>
+                    {mediumDay(entry.day)}
+                  </time>
+                  <span className="what">
+                    <Link href={`/d/${entry.day}`}>{entry.headline ?? counted(entry.story_count, 'story', 'stories')}</Link>
                   </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+                  <Weight impacts={entry.impacts} />
+                </li>
+              ))}
+            </ul>
+          </Fragment>
+        ))}
+      </div>
     </main>
   )
 }

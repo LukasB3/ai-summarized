@@ -4,8 +4,8 @@
 import 'server-only'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { WEEK_TOP, weekTop } from './rank'
-import { SAMPLE_DIGESTS, SAMPLE_REVIEW, SAMPLE_SOURCES, SAMPLE_STORIES } from './sample'
-import type { DayEntry, Digest, Review, SourceStatus, Story, WeekEntry } from './types'
+import { SAMPLE_DIGESTS, SAMPLE_REVIEW, SAMPLE_SOURCES, SAMPLE_STORIES, sampleRun } from './sample'
+import type { DayEntry, Digest, Review, RunFacts, SourceStatus, Story, WeekEntry } from './types'
 
 // Everything the pages read. The site only ever reads, with the publishable
 // key, what the database's row-level security opens to everyone. Pages are
@@ -46,8 +46,24 @@ export interface DayPage {
   day: string
   digest: Digest | null
   stories: Story[]
+  // What the day's run did; null for a day without a recorded run.
+  run: RunFacts | null
   previous: string | null
   next: string | null
+}
+
+// The figures of the day's run, for the masthead. They are an extra: a day
+// without a run, or a failed request, loses that line and nothing else.
+async function runFacts(day: string): Promise<RunFacts | null> {
+  try {
+    const { data, error } = await db().rpc('run_facts', { of_day: day })
+    if (error) throw new Error(error.message)
+    const facts = (data as RunFacts[] | null)?.[0]
+    return facts && typeof facts.finished_at === 'string' && typeof facts.sources_read === 'number' ? facts : null
+  } catch (problem) {
+    console.error(`could not read the run of ${day}: ${problem instanceof Error ? problem.message : 'unknown'}`)
+    return null
+  }
 }
 
 export async function dayPage(day: string): Promise<DayPage | null> {
@@ -56,13 +72,14 @@ export async function dayPage(day: string): Promise<DayPage | null> {
     if (stories.length === 0) return null
     const all = SAMPLE_DIGESTS.map((digest) => digest.day).sort()
     const index = all.indexOf(day)
-    return { day, digest: SAMPLE_DIGESTS.find((digest) => digest.day === day) ?? null, stories, previous: all[index - 1] ?? null, next: all[index + 1] ?? null }
+    return { day, digest: SAMPLE_DIGESTS.find((digest) => digest.day === day) ?? null, stories, run: sampleRun(day), previous: all[index - 1] ?? null, next: all[index + 1] ?? null }
   }
-  const [stories, digest, previous, next] = await Promise.all([
+  const [stories, digest, previous, next, run] = await Promise.all([
     db().from('stories').select(STORY_COLUMNS).eq('day', day).order('score', { ascending: false }).order('id', { ascending: true }).limit(300),
     db().from('digests').select('day, headline, overview, summary, updated_at').eq('day', day).maybeSingle(),
     db().from('days').select('day').lt('day', day).order('day', { ascending: false }).limit(1),
     db().from('days').select('day').gt('day', day).order('day', { ascending: true }).limit(1),
+    runFacts(day),
   ])
   const list = must(stories, 'the stories') as Story[]
   if (list.length === 0) return null
@@ -70,6 +87,7 @@ export async function dayPage(day: string): Promise<DayPage | null> {
     day,
     digest: must(digest, 'the briefing') as Digest | null,
     stories: list,
+    run,
     previous: (must(previous, 'the previous day') as { day: string }[])[0]?.day ?? null,
     next: (must(next, 'the next day') as { day: string }[])[0]?.day ?? null,
   }

@@ -1,188 +1,511 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/bricolage-grotesque/opsz.css';
-@import '@fontsource-variable/literata/wght.css';
+@import '@fontsource-variable/archivo/wght.css';
 
-/* A morning edition: sky-coloured paper, navy ink, and one signal colour that
-   is kept for stories of major impact. In the dark it is the same sky before dawn.
-   Text colours reach 4.5:1 on the paper; the signal colour is only used for
-   marks and large type, its darker sibling for small text. */
+/* Ulm Code. One grotesque, one module, and a colour code in which each colour
+   has one job: blue is the frame, and silver, green, orange and violet are the
+   four levels of impact. Nothing else is coloured, nothing is rounded, nothing
+   casts a shadow. Frame labels are set in lowercase by this sheet; the words in
+   the page keep their spelling.
+   In the dark the ground and the ink trade places; the frame and the code stay,
+   with two adjustments: violet is lifted so it reaches 3:1 on the dark ground,
+   and silver is lowered so that minor is not the brightest cell on the page.
+   Text reaches 4.5:1 on its ground in both; a level is never told by colour
+   alone, its name stands beside it. */
 :root {
   color-scheme: light dark;
-  --paper: #e9f1fa;
-  --surface: #f7fafe;
-  --ink: #0c1b33;
-  --slate: #4a5a75;
-  --line: #c5d3e6;
-  --signal: #e8400c;
-  --signal-text: #b8300a;
+  --ground: #ffffff;
+  --ink: #111111;
+  --grey: #55595c;
+  --rule: #c4c8ca;
+  --frame: #1e9fd8;
+  --frame-ink: #111111;
+  /* What is typed into, inside the frame: white with ink, in light and in dark alike. */
+  --frame-paper: #ffffff;
+  --frame-paper-grey: #55595c;
+  --minor: #c4c8ca;
+  --notable: #6fb52c;
+  --major: #f08300;
+  --field: #6a2c91;
+
+  /* The module: a cell, the gap between two cells, the page's edge and gutter. */
+  --cell: 1rem;
+  --cell-gap: 0.1875rem;
+  --edge: 1.125rem;
+  --gap: 1rem;
+}
+
+@media (min-width: 64rem) {
+  :root {
+    --cell: 1.375rem;
+    --cell-gap: 0.25rem;
+    --edge: 3rem;
+    --gap: 1.5rem;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --paper: #0b1524;
-    --surface: #132238;
-    --ink: #e6eef9;
-    --slate: #9fb0c8;
-    --line: #24364f;
-    --signal: #ff6a3d;
-    --signal-text: #ff8a66;
+    --ground: #101213;
+    --ink: #f1f2f0;
+    --grey: #a6abae;
+    --rule: #3b4043;
+    --minor: #5f6569;
+    --field: #a268cc;
   }
 }
 
 @theme inline {
-  --font-display: 'Bricolage Grotesque Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-text: 'Literata Variable', ui-serif, Georgia, serif;
-  --color-paper: var(--paper);
-  --color-surface: var(--surface);
+  --font-sans: 'Archivo Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-ground: var(--ground);
   --color-ink: var(--ink);
-  --color-slate: var(--slate);
-  --color-line: var(--line);
-  --color-signal: var(--signal);
-  --color-signal-text: var(--signal-text);
+  --color-grey: var(--grey);
+  --color-rule: var(--rule);
+  --color-frame: var(--frame);
 }
 
 @layer base {
   html {
-    background: var(--paper);
+    background: var(--ground);
     color: var(--ink);
-    font-family: var(--font-display);
-    font-optical-sizing: auto;
+    font-family: var(--font-sans);
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
-    scroll-padding-top: 1.5rem;
+    scroll-padding-top: 3rem;
+    scrollbar-color: var(--grey) var(--ground);
   }
 
   body {
     min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
     font-size: 1rem;
     line-height: 1.5;
+  }
+
+  main {
+    flex: 1;
   }
 
   a {
     color: inherit;
     text-decoration-line: underline;
-    text-decoration-thickness: 0.06em;
-    text-underline-offset: 0.18em;
-    text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
+    text-decoration-thickness: 0.09em;
+    text-underline-offset: 0.2em;
   }
 
   a:hover {
-    text-decoration-color: currentColor;
+    text-decoration-thickness: 0.17em;
   }
 
   :focus-visible {
-    outline: 2px solid var(--ink);
-    outline-offset: 3px;
-    border-radius: 2px;
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
   }
 
   ::selection {
-    background: var(--ink);
-    color: var(--paper);
+    background: var(--frame);
+    color: var(--frame-ink);
   }
+
+  input {
+    caret-color: var(--frame);
+  }
+
+  abbr {
+    text-decoration: none;
+  }
+
 }
 
 @layer components {
-  /* The page: one column, left aligned. On wide screens it is offset from the
-     left edge so rank numbers can hang in the margin. */
-  .page {
+  /* The sheet: twelve columns that everything is set on. */
+  .sheet {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    column-gap: var(--gap);
     width: 100%;
-    max-width: 46rem;
+    max-width: 90rem;
     margin-inline: auto;
-    padding-inline: 1.125rem;
+    padding-inline: var(--edge);
   }
 
-  @media (min-width: 64rem) {
-    .page {
-      max-width: 52rem;
-      padding-inline: 5rem 2rem;
-    }
+  .sheet > * {
+    grid-column: 1 / -1;
   }
 
-  .prose-text {
-    font-family: var(--font-text);
-    font-size: 1.0625rem;
-    line-height: 1.6;
+  .label {
+    text-transform: lowercase;
   }
 
-  .quiet {
-    color: var(--slate);
-    font-size: 0.875rem;
-    line-height: 1.45;
+  /* --- the frame: one field of blue from edge to edge ---------------------- */
+
+  .frame {
+    background: var(--frame);
+    color: var(--frame-ink);
   }
 
-  /* --- site header --------------------------------------------------------- */
+  .frame :focus-visible {
+    outline-color: var(--frame-ink);
+  }
+
+  .frame ::selection {
+    background: var(--frame-ink);
+    color: var(--frame);
+  }
 
   .masthead {
-    display: flex;
-    flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.25rem 1.5rem;
-    padding-block: 1.25rem 1rem;
-    border-bottom: 1px solid var(--line);
+    row-gap: 0.375rem;
+    padding-top: 1.25rem;
   }
 
-  .wordmark {
+  .word {
+    font-size: 1.6875rem;
     font-weight: 800;
-    font-size: 1.1875rem;
     letter-spacing: -0.02em;
+    line-height: 1.2;
     text-decoration: none;
   }
 
   .nav {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.125rem 1.125rem;
-    font-size: 0.9375rem;
-    font-weight: 500;
+    gap: 0 1rem;
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: lowercase;
   }
 
   .nav a {
+    padding-block: 0.375rem 0.25rem;
+    border-bottom: 5px solid transparent;
     text-decoration: none;
-    padding-block: 0.375rem;
-    color: var(--slate);
   }
 
-  .nav a:hover,
-  .nav a[aria-current='page'] {
-    color: var(--ink);
+  .nav a:hover {
+    border-bottom-color: color-mix(in srgb, var(--frame-ink) 35%, transparent);
   }
 
   .nav a[aria-current='page'] {
-    box-shadow: inset 0 -2px 0 var(--ink);
-  }
-
-  /* --- the briefing: the day's opening statement --------------------------- */
-
-  .briefing-date {
-    font-size: 0.9375rem;
-    font-weight: 500;
-    color: var(--slate);
-  }
-
-  .briefing-headline {
-    margin-top: 0.5rem;
-    font-size: clamp(2.125rem, 1.4rem + 3.6vw, 3.75rem);
+    border-bottom-color: var(--frame-ink);
     font-weight: 800;
-    line-height: 1.02;
-    letter-spacing: -0.035em;
+  }
+
+  /* The page's own part of the frame: its date or title, and the key. */
+  .band {
+    align-items: end;
+    row-gap: 1.25rem;
+    padding-block: 1.5rem 1.375rem;
+  }
+
+  .band-title {
+    font-size: clamp(2.5rem, 1.55rem + 4.2vw, 3.5rem);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    text-transform: lowercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .band-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.125rem;
+    overflow-x: clip;
+    margin-top: 0.625rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-transform: lowercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A dot stands before each item, in the gap. Where a line begins it falls
+     outside the list and is cut off, so no line starts or ends with one. */
+  .band-facts > li,
+  .facts > span:not(.state) {
+    position: relative;
+  }
+
+  .band-facts > li::before,
+  .facts > span:not(.state)::before {
+    content: '·';
+    position: absolute;
+    left: -0.6875rem;
+    /* Every dot is the same, whatever the item after it weighs. */
+    font-weight: 500;
+    color: var(--grey);
+  }
+
+  .band-facts > li::before {
+    font-weight: 600;
+    color: inherit;
+  }
+
+  .band-text {
+    margin-top: 0.75rem;
+    max-width: 38rem;
+    font-size: 1.0625rem;
+    font-weight: 500;
+  }
+
+  /* The key to the code: the four levels as their blocks, with where each begins. */
+  .key {
+    display: grid;
+    grid-template-columns: repeat(4, auto);
+    gap: 0 0.875rem;
+    justify-content: space-between;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+  }
+
+  .key .range {
+    display: block;
+    font-weight: 500;
+    text-transform: lowercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .frame .cells i {
+    border-color: color-mix(in srgb, var(--frame-ink) 38%, transparent);
+  }
+
+  @media (min-width: 64rem) {
+    .word {
+      grid-column: 1 / span 5;
+    }
+
+    .nav {
+      grid-column: 6 / -1;
+      justify-self: end;
+      gap: 0 1.875rem;
+      font-size: 1.0625rem;
+    }
+
+    .band-main {
+      grid-column: 1 / span 7;
+    }
+
+    .band-aside {
+      grid-column: 8 / -1;
+      justify-self: end;
+    }
+
+    .key {
+      gap: 0 1.375rem;
+    }
+  }
+
+  /* On a phone the key's cells are smaller than a row's, so four blocks stand in one line. */
+  @media (max-width: 39.99rem) {
+    .key {
+      --cell: 0.75rem;
+      --cell-gap: 0.125rem;
+      font-size: 0.75rem;
+    }
+
+    .key .level-name {
+      font-size: 0.75rem;
+    }
+  }
+
+  @media (min-width: 40rem) {
+    .key {
+      justify-content: start;
+      column-gap: 1.375rem;
+    }
+  }
+
+  /* --- a level: four cells, as many filled as the level is high ------------ */
+
+  .cells {
+    display: flex;
+    gap: var(--cell-gap);
+  }
+
+  .cells i {
+    width: var(--cell);
+    height: var(--cell);
+    border: 1px solid var(--rule);
+  }
+
+  .level[data-level='minor'] .cells i:nth-child(-n + 1) {
+    background: var(--minor);
+    border-color: var(--minor);
+  }
+
+  .level[data-level='notable'] .cells i:nth-child(-n + 2) {
+    background: var(--notable);
+    border-color: var(--notable);
+  }
+
+  .level[data-level='major'] .cells i:nth-child(-n + 3) {
+    background: var(--major);
+    border-color: var(--major);
+  }
+
+  .level[data-level='field-changing'] .cells i {
+    background: var(--field);
+    border-color: var(--field);
+  }
+
+  .level-name {
+    display: block;
+    margin-top: 0.3125rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-transform: lowercase;
+  }
+
+  /* --- the strip: the day as one cell per story, in the order of the list --- */
+
+  /* It stays at the top of the screen while the list runs, so that what a
+     reader changes in the list is seen in it, on a phone as well. */
+  .strip-bar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--ground);
+  }
+
+  .strip-bar > .sheet {
+    position: relative;
+  }
+
+  .strip {
+    display: flex;
+    gap: 2px;
+    padding-block: 0.625rem 0.5rem;
+  }
+
+  .readout {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    max-width: 100%;
+    padding: 0.125rem 0.5rem 0.1875rem;
+    background: var(--ink);
+    color: var(--ground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .readout b {
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* A cell is never wider than this, so a short day draws a short strip: its
+     length says how much happened, its colours how much it weighed. */
+  .strip a {
+    position: relative;
+    flex: 1 1 0;
+    min-width: 2px;
+    max-width: 1.625rem;
+    height: 0.75rem;
+    background: var(--minor);
+  }
+
+  /* A cell is thin; the finger gets more of it than the eye. */
+  .strip a::after {
+    content: '';
+    position: absolute;
+    inset: -0.625rem 0;
+  }
+
+  .strip a[data-level='notable'] {
+    background: var(--notable);
+  }
+
+  .strip a[data-level='major'] {
+    background: var(--major);
+  }
+
+  .strip a[data-level='field-changing'] {
+    background: var(--field);
+  }
+
+  /* A story the chosen category leaves out: an empty cell, like the empty cells of a level. */
+  .strip a[data-off] {
+    background: var(--ground);
+    outline: 1px solid var(--rule);
+    outline-offset: -1px;
+  }
+
+  .strip a:hover,
+  .strip a[data-active] {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+    z-index: 1;
+  }
+
+  @media (min-width: 40rem) {
+    .strip {
+      gap: var(--cell-gap);
+    }
+  }
+
+  /* --- a day or a week: the briefing, and beside it the ranked list -------- */
+
+  .day {
+    align-items: start;
+    row-gap: 2.25rem;
+    padding-top: 2rem;
+  }
+
+  .headline {
+    font-size: clamp(2rem, 1.3rem + 3.1vw, 3.125rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.025em;
     text-wrap: balance;
   }
 
   /* The summary of a day or a week: one or two paragraphs to read through. */
   .briefing-overview {
-    margin-top: 1.25rem;
-    font-family: var(--font-text);
-    font-size: clamp(1.125rem, 1.07rem + 0.3vw, 1.25rem);
-    line-height: 1.6;
-    max-width: 40rem;
+    margin-top: 1.375rem;
+    max-width: 38rem;
+    font-size: clamp(1.125rem, 1.06rem + 0.28vw, 1.25rem);
+    line-height: 1.5;
   }
 
   .briefing-overview + .briefing-overview {
     margin-top: 0.875rem;
   }
 
-  /* --- the ranked list ----------------------------------------------------- */
+  .briefing-overview a {
+    text-decoration-thickness: 2px;
+    text-underline-offset: 4px;
+  }
+
+  .briefing-overview a:hover {
+    text-decoration-thickness: 4px;
+  }
+
+  @media (min-width: 64rem) {
+    .day {
+      padding-top: 2.25rem;
+    }
+
+    .brief {
+      grid-column: 1 / span 6;
+    }
+
+    .list {
+      grid-column: 7 / -1;
+    }
+  }
+
+  /* While all of it fits on the screen, the briefing stays beside the running list (StoryList measures). */
+  @media (min-width: 64rem) {
+    .brief[data-sticks] {
+      position: sticky;
+      top: 3rem;
+    }
+  }
 
   /* The head of a list: its title, what it is ranked by, and the categories. */
   .list-head {
@@ -190,503 +513,602 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem 1.5rem;
-    padding-block: 1rem 1.25rem;
-    border-top: 2px solid var(--ink);
+    gap: 0.625rem 1.5rem;
+    padding-block: 0.75rem 0.875rem;
+    border-top: 4px solid var(--ink);
+    text-transform: lowercase;
   }
 
-  /* Two sets of radio buttons drawn as their labels: the ranking as one
-     joined switch, the categories as separate pills. The inputs stay in the
-     page for the keyboard and for screen readers. */
-  .switch input,
-  .filter input {
+  .list-title {
+    font-size: 1.3125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  /* Radio buttons drawn as their labels: squares that fill with ink when
+     chosen. The inputs stay in the page for the keyboard and for screen readers. */
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .choice-set {
+    display: inline-flex;
+  }
+
+  .choice input {
     position: absolute;
     opacity: 0;
     pointer-events: none;
   }
 
-  .switch label,
-  .filter label {
+  .choice label,
+  .press {
     display: inline-flex;
     align-items: baseline;
     gap: 0.375rem;
-    border-radius: 999px;
+    padding: 0.25rem 0.6875rem;
+    border: 2px solid var(--ink);
     font-size: 0.9375rem;
-    font-weight: 500;
+    font-weight: 600;
+    text-transform: lowercase;
     cursor: pointer;
     user-select: none;
   }
 
-  .switch input:checked + label,
-  .filter input:checked + label {
+  .choice-set label + input + label {
+    margin-left: -2px;
+  }
+
+  .choice label:hover,
+  .press:hover {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  .choice input:checked + label {
     background: var(--ink);
-    color: var(--paper);
+    color: var(--ground);
   }
 
-  .switch input:focus-visible + label,
-  .filter input:focus-visible + label {
-    outline: 2px solid var(--ink);
-    outline-offset: 3px;
-  }
-
-  .switch {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.625rem;
-    font-size: 0.9375rem;
-    color: var(--slate);
-  }
-
-  .switch-options {
-    display: inline-flex;
-    padding: 0.125rem;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    color: var(--ink);
-  }
-
-  .switch label {
-    padding: 0.3125rem 0.8125rem;
-  }
-
-  .switch input:not(:checked) + label:hover {
-    background: var(--surface);
+  .choice input:focus-visible + label {
+    position: relative;
+    outline: 3px solid var(--ink);
+    outline-offset: 2px;
   }
 
   .filter {
     flex-basis: 100%;
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: 0.375rem;
   }
 
-  .filter label {
-    padding: 0.3125rem 0.75rem;
-    border: 1px solid var(--line);
-  }
-
-  .filter label:hover {
-    border-color: var(--slate);
-  }
-
-  .filter input:checked + label {
-    border-color: var(--ink);
-  }
-
-  .filter .count {
+  .count {
     font-size: 0.8125rem;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    opacity: 0.7;
+  }
+
+  /* A story: its level as a block, its rank, its title, one line of facts.
+     The line of facts opens the rest. Every title has one size; how heavy a
+     story is, the block says. */
+  .row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 0.4375rem 0.625rem;
+    padding-block: 0.8125rem 0.75rem;
+    border-top: 1px solid var(--rule);
+    scroll-margin-top: 2.25rem;
+  }
+
+  /* The row whose cell in the strip is pointed at. */
+  .row[data-active] .title a {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  .row > .no {
+    grid-area: 1 / 1;
+  }
+
+  .row > .level {
+    grid-area: 1 / 2;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .row > .level .level-name {
+    margin-top: 0;
+  }
+
+  .row > div {
+    grid-column: 1 / -1;
+  }
+
+  .no {
+    min-width: 1.125rem;
+    font-size: 1.125rem;
+    font-weight: 800;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* With room, the block leads the row and its name stands beneath it. */
+  @media (min-width: 40rem) {
+    .row {
+      grid-template-columns: calc(4 * var(--cell) + 3 * var(--cell-gap)) 1.75rem minmax(0, 1fr);
+      gap: 0 0.75rem;
+    }
+
+    .row > .level {
+      grid-area: 1 / 1;
+      display: block;
+    }
+
+    .row > .level .level-name {
+      margin-top: 0.3125rem;
+    }
+
+    .row > .no {
+      grid-area: 1 / 2;
+      text-align: right;
+    }
+
+    .row > div {
+      grid-column: 3;
+    }
+  }
+
+  @media (max-width: 39.99rem) {
+    .filter label {
+      padding-inline: 0.5625rem;
+      font-size: 0.875rem;
+    }
+  }
+
+  .title {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-wrap: pretty;
+  }
+
+  .title a {
+    text-decoration: none;
+  }
+
+  .title a:hover {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 1rem;
+    overflow-x: clip;
+    margin-top: 0.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--grey);
+    text-transform: lowercase;
+    font-variant-numeric: tabular-nums;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .facts::-webkit-details-marker {
+    display: none;
+  }
+
+  /* The number the list is ranked by stands out by weight; the other two step
+     back. An underline is kept for what can be pressed. */
+  .facts:has([data-ruling]) b {
+    font-weight: 500;
+    color: var(--grey);
+  }
+
+  .facts > span[data-ruling],
+  .facts > span[data-ruling] b {
+    font-weight: 800;
+    color: var(--ink);
+  }
+
+  /* An outlet's name is not a label: it keeps its spelling. */
+  .facts .as-written {
+    text-transform: none;
+  }
+
+  .facts b {
+    font-weight: 700;
+    color: var(--ink);
+  }
+
+  .facts .state {
+    margin-left: auto;
+    padding-left: 0.75rem;
+    font-weight: 700;
+    color: var(--ink);
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  .more[open] .when-closed,
+  .more:not([open]) .when-open {
+    display: none;
+  }
+
+  .body {
+    max-width: 38rem;
+    padding-top: 0.625rem;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  .body p + p {
+    margin-top: 0.5rem;
+  }
+
+  .why b {
+    font-weight: 700;
+    text-transform: lowercase;
+  }
+
+  .reported {
+    font-size: 0.9375rem;
+    color: var(--grey);
   }
 
   /* A long day shows its first stories. The rest opens with the button below
      the list, and by itself when the address names a story inside it
      (/d/2026-11-26#s-133), before any script has run. */
-  .stories[data-folded]:not(:has(> .story[data-rest]:target)) > .story[data-rest] {
+  .stories[data-folded]:not(:has(> .row[data-rest]:target)) > .row[data-rest] {
     display: none;
   }
 
-  .more {
-    padding-block: 1.125rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .more button {
-    padding: 0.5rem 1.125rem;
-    border: 1px solid var(--slate);
-    border-radius: 999px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .more button:hover {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: var(--paper);
-  }
-
-  /* A story. Its headline shows how much it weighs: the weight follows the
-     impact score, from light (300) to black (800), and the size follows the
-     four levels of impact. The same weight sets the level's word in the line
-     of numbers, so the word shows what it means. */
-  .story {
-    position: relative;
-    padding-block: 1.375rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .stories > .story:first-child {
-    border-top: 0;
-    padding-top: 0.5rem;
-  }
-
-  .rank {
-    display: block;
-    margin-bottom: 0.125rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    color: var(--slate);
+  .fold {
+    padding-block: 1rem;
+    border-top: 1px solid var(--rule);
   }
 
   @media (min-width: 64rem) {
-    .rank {
-      position: absolute;
-      left: -3.75rem;
-      top: 1.5rem;
-      width: 2.75rem;
-      text-align: right;
-      font-size: 1rem;
+    .title,
+    .no {
+      font-size: 1.1875rem;
+      line-height: 1.22;
     }
 
-    .stories > .story:first-child .rank {
-      top: 0.625rem;
+    .row {
+      column-gap: 0.875rem;
     }
   }
 
-  .headline {
-    font-weight: var(--weight, 500);
-    font-size: 1.3125rem;
-    line-height: 1.2;
-    letter-spacing: -0.015em;
-    text-wrap: balance;
-  }
-
-  .headline a {
-    text-decoration: none;
-  }
-
-  .headline a:hover {
-    text-decoration-line: underline;
-    text-decoration-color: currentColor;
-  }
-
-  .story[data-level='minor']:not([data-uniform]) .headline {
-    font-size: 1.125rem;
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-  }
-
-  .story[data-level='major']:not([data-uniform]) .headline {
-    font-size: clamp(1.5rem, 1.25rem + 1.3vw, 2rem);
-    line-height: 1.1;
-    letter-spacing: -0.024em;
-  }
-
-  .story[data-level='field-changing']:not([data-uniform]) .headline {
-    font-size: clamp(1.75rem, 1.3rem + 2.2vw, 2.625rem);
-    line-height: 1.06;
-    letter-spacing: -0.03em;
-  }
-
-  /* The signal colour: the rank, the tag and the impact of a major story, and
-     a rule above a field-changing one. */
-  .story[data-level='major'] .rank,
-  .story[data-level='field-changing'] .rank {
-    color: var(--signal-text);
-  }
-
-  .story[data-level='major'] .meter-fill.is-impact,
-  .story[data-level='field-changing'] .meter-fill.is-impact {
-    background: var(--signal);
-  }
-
-  .stories > .story[data-level='field-changing']:not([data-uniform]) {
-    border-top: 3px solid var(--signal);
-    padding-block: 1.5rem 1.75rem;
-  }
-
-  .facts {
-    margin-top: 0.5rem;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.25rem 1.125rem;
-    font-size: 0.875rem;
-    color: var(--slate);
-  }
-
-  .facts b {
-    font-weight: 650;
-    color: var(--ink);
-  }
-
-  .category {
-    font-weight: 650;
-    color: var(--ink);
-  }
-
-  /* A score as a short bar and its number. The bars grow once when the page
-     loads: the one moment of motion, and it shows what the numbers mean. */
-  .meter {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4375rem;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  .meter-track {
-    position: relative;
-    width: 3.25rem;
-    height: 0.3125rem;
-    border-radius: 999px;
-    background: var(--line);
-    overflow: hidden;
-  }
-
-  .meter-fill {
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: var(--ink);
-    transform-origin: left center;
-    transform: scaleX(calc(var(--value) / 100));
-  }
-
-  /* The impact as a word: a tag, quiet for a minor story, outlined in the
-     signal colour for a major one, filled for a field-changing one. */
-  .level {
-    padding: 0.0625rem 0.5rem;
-    border: 1px solid var(--slate);
-    border-radius: 999px;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    line-height: 1.4;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-
-  .level[data-level='minor'] {
-    border-color: var(--line);
-    font-weight: 500;
-    color: var(--slate);
-  }
-
-  .level[data-level='major'] {
-    border-color: var(--signal-text);
-    color: var(--signal-text);
-  }
-
-  .level[data-level='field-changing'] {
-    border-color: var(--signal-text);
-    background: var(--signal-text);
-    color: var(--paper);
-  }
-
+  /* Ranking the list again moves its rows and the cells of the strip to their
+     new places in one step. Nothing moves when a page loads. */
   @media (prefers-reduced-motion: no-preference) {
-    .meter-fill {
-      animation: grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-      animation-delay: calc(min(var(--rank, 1), 12) * 35ms);
-    }
-
-    /* Ranking the list again moves its stories; their bars have grown already. */
-    .stories[data-touched] .meter-fill {
-      animation: none;
-    }
-
-    @keyframes grow {
-      from {
-        transform: scaleX(0);
-      }
+    ::view-transition-group(*) {
+      animation-duration: 180ms;
+      animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
     }
   }
 
-  .summary {
-    margin-top: 0.625rem;
-    max-width: 40rem;
-    font-family: var(--font-text);
-    font-size: 1.0625rem;
-    line-height: 1.6;
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
   }
 
-  .why {
-    margin-top: 0.5rem;
-    max-width: 40rem;
-    font-family: var(--font-text);
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    color: var(--slate);
-  }
-
-  .why b {
-    font-family: var(--font-display);
-    font-size: 0.9375rem;
-    font-weight: 650;
-    color: var(--ink);
-  }
-
-  .reported {
-    margin-top: 0.625rem;
-    font-size: 0.875rem;
-    line-height: 1.5;
-    color: var(--slate);
-  }
-
-  /* --- plain lists: archive, weeks, sources -------------------------------- */
-
-  .page-title {
-    font-size: clamp(1.875rem, 1.5rem + 2vw, 2.75rem);
-    font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: -0.03em;
-    text-wrap: balance;
-  }
-
-  .section-title {
-    font-size: 1.1875rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-
-  .rows > li {
-    display: grid;
-    grid-template-columns: 6.5rem 1fr;
-    gap: 0.125rem 1rem;
-    padding-block: 0.75rem;
-    border-top: 1px solid var(--line);
-  }
-
-  .rows a {
-    text-decoration: none;
-    font-weight: 600;
-    text-wrap: balance;
-  }
-
-  .rows a:hover {
-    text-decoration-line: underline;
-    text-decoration-color: currentColor;
-  }
-
-  .rows .when {
-    color: var(--slate);
-    font-size: 0.9375rem;
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* How heavy a day or a week was, under its line in the archive and the list of weeks. */
-  .levels {
-    display: inline-flex;
-    flex-wrap: wrap;
-    gap: 0.25rem 0.375rem;
-  }
-
-  .levels .count {
-    font-variant-numeric: tabular-nums;
-    font-weight: 500;
-    opacity: 0.75;
-  }
-
-  .rows .levels {
-    margin-top: 0.375rem;
-  }
-
-  .day-facts {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.25rem 0.625rem;
-  }
-
-  .notice {
-    padding: 0.75rem 1rem;
-    border-left: 3px solid var(--signal);
-    background: var(--surface);
-    font-size: 0.9375rem;
-  }
-
-  .field {
-    display: flex;
-    gap: 0.5rem;
-  }
-
-  .field input {
-    flex: 1;
-    min-width: 0;
-    padding: 0.625rem 0.875rem;
-    border: 1px solid var(--slate);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-  }
-
-  .field button {
-    padding: 0.625rem 1.125rem;
-    border-radius: 0.5rem;
-    background: var(--ink);
-    color: var(--paper);
-    font-weight: 650;
-    cursor: pointer;
-  }
+  /* --- between days, and what closes a page -------------------------------- */
 
   .step {
     display: flex;
     justify-content: space-between;
     gap: 1rem;
-    font-weight: 600;
+    margin-top: 3rem;
+    padding-top: 0.875rem;
+    border-top: 4px solid var(--ink);
+    font-weight: 700;
+    text-transform: lowercase;
   }
 
   .step a {
     display: inline-flex;
     align-items: center;
-    gap: 0.375rem;
+    gap: 0.4375rem;
     text-decoration: none;
+  }
+
+  .step a:hover {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
   }
 
   .step-arrow {
     flex: none;
-    width: 0.75em;
-    height: 0.75em;
+    width: 0.8em;
+    height: 0.8em;
   }
 
   .step-arrow[data-to='left'] {
     transform: scaleX(-1);
   }
 
-  .step a:hover {
-    text-decoration-line: underline;
-    text-decoration-color: currentColor;
+  .closing {
+    margin-top: 3rem;
+    padding-top: 0.875rem;
+    border-top: 4px solid var(--ink);
+    font-weight: 500;
+  }
+
+  /* Something is not as it should be: a full ink border, no colour. */
+  .notice {
+    padding: 0.6875rem 0.9375rem;
+    border: 2px solid currentColor;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  .footer {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.375rem;
+    margin-top: 4rem;
+    padding-block: 1.125rem 2.5rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-transform: lowercase;
+  }
+
+  .footer a {
+    text-decoration: none;
+  }
+
+  .footer a:hover {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  /* --- plain pages: archive, weeks, search, sources, legal ----------------- */
+
+  .plain {
+    row-gap: 0;
+    padding-top: 2.25rem;
+  }
+
+  .prose-text {
+    max-width: 38rem;
+    font-size: 1.0625rem;
+    line-height: 1.5;
+  }
+
+  .quiet {
+    color: var(--grey);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.45;
+  }
+
+  .group-title {
+    margin-top: 2.5rem;
+    padding-top: 0.75rem;
+    border-top: 4px solid var(--ink);
+    font-size: 1.3125rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    text-transform: lowercase;
+  }
+
+  .plain > .group-title:first-child {
+    margin-top: 0;
+  }
+
+  /* A heading that quotes what the reader typed keeps their spelling. */
+  .group-title.as-written {
+    text-transform: none;
+  }
+
+  .plain > .text-column + .group-title {
+    margin-top: 2.5rem;
+  }
+
+  .results > .row:first-child {
+    border-top: 0;
+  }
+
+  .group-note {
+    padding-bottom: 0.75rem;
+  }
+
+  /* Lines of the archive, the list of weeks and the sources, on the sheet's own columns. */
+  .rows {
+    display: grid;
+    grid-template-columns: subgrid;
+    margin-top: 0.75rem;
+  }
+
+  .rows > li {
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-column: 1 / -1;
+    row-gap: 0.25rem;
+    padding-block: 0.75rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .rows > li > * {
+    grid-column: 1 / -1;
+  }
+
+  /* A list without a title above it opens with the heavy rule itself. */
+  .plain > .rows:first-child {
+    margin-top: 0;
+  }
+
+  .plain > .rows:first-child > li:first-child {
+    border-top: 4px solid var(--ink);
+  }
+
+  .rows .status[data-failing] {
+    font-weight: 800;
+  }
+
+  .rows .when {
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-transform: lowercase;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .rows .what a {
+    font-size: 1.125rem;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    text-wrap: pretty;
+  }
+
+  .rows .what a:hover {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
+  }
+
+  .rows .weight {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3125rem;
+  }
+
+  /* A day or a week in small: one cell per story, the heaviest first. */
+  .mini {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+
+  .mini i {
+    width: 0.375rem;
+    height: 0.75rem;
+    background: var(--minor);
+  }
+
+  .mini i[data-level='notable'] {
+    background: var(--notable);
+  }
+
+  .mini i[data-level='major'] {
+    background: var(--major);
+  }
+
+  .mini i[data-level='field-changing'] {
+    background: var(--field);
+  }
+
+  @media (min-width: 64rem) {
+    .text-column {
+      grid-column: 1 / span 7;
+    }
+
+    .rows .when {
+      grid-column: 1 / span 2;
+    }
+
+    .rows .what {
+      grid-column: 3 / span 6;
+    }
+
+    .rows .weight {
+      grid-column: 9 / -1;
+    }
+
+    .rows .wide {
+      grid-column: 1 / span 8;
+    }
+
+    .rows .status {
+      grid-column: 9 / -1;
+    }
+
+    .results {
+      grid-column: 1 / span 8;
+    }
+  }
+
+  .field {
+    display: flex;
+    max-width: 38rem;
+    margin-top: 1rem;
+  }
+
+  .field input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5625rem 0.8125rem;
+    border: 2px solid var(--frame-ink);
+    background: var(--frame-paper);
+    color: var(--frame-ink);
+    font: inherit;
+    font-weight: 500;
+  }
+
+  .field input::placeholder {
+    color: var(--frame-paper-grey);
+    opacity: 1;
+  }
+
+  .field button {
+    margin-left: -2px;
+    padding: 0.5625rem 1.125rem;
+    border: 2px solid var(--frame-ink);
+    background: var(--frame-ink);
+    color: var(--frame);
+    font-weight: 700;
+    text-transform: lowercase;
+    cursor: pointer;
+  }
+
+  .field button:hover {
+    text-decoration: underline 2px;
+    text-underline-offset: 3px;
   }
 
   /* --- legal pages: plain reading ------------------------------------------ */
 
   .legal h2 {
     margin-top: 2.25rem;
-    font-size: 1.25rem;
-    font-weight: 700;
+    font-size: 1.3125rem;
+    font-weight: 800;
     letter-spacing: -0.01em;
   }
 
+  .legal > h2:first-child {
+    margin-top: 0;
+  }
+
   .legal p,
-  .legal ul {
+  .legal ul,
+  .legal address {
     margin-top: 0.75rem;
-    max-width: 40rem;
-    font-family: var(--font-text);
+    max-width: 38rem;
     font-size: 1.0625rem;
-    line-height: 1.6;
+    line-height: 1.5;
+    font-style: normal;
   }
 
   .legal ul {
     padding-left: 1.25rem;
-    list-style: disc;
+    list-style: square;
   }
 
   .legal li + li {
     margin-top: 0.375rem;
-  }
-
-  .legal address {
-    margin-top: 0.75rem;
-    font-family: var(--font-text);
-    font-size: 1.0625rem;
-    line-height: 1.6;
-    font-style: normal;
-  }
-
-  .footer {
-    margin-top: 4rem;
-    padding-block: 1.5rem 3rem;
-    border-top: 1px solid var(--line);
   }
 }

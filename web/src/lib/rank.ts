@@ -17,8 +17,19 @@ export type Level = (typeof IMPACT_LEVELS)[number]['name']
 
 export const levelOf = (impact: number): Level => IMPACT_LEVELS.find((level) => impact >= level.from)?.name ?? 'minor'
 
-// As written on a story's tag.
+// As written under a story's block.
 export const LEVEL_NAMES: Record<Level, string> = { minor: 'Minor', notable: 'Notable', major: 'Major', 'field-changing': 'Field-changing' }
+
+// A level is drawn as a block of four cells, this many of them filled.
+export const LEVEL_CELLS: Record<Level, number> = { minor: 1, notable: 2, major: 3, 'field-changing': 4 }
+
+// Where each level begins, as the key to the levels says it: "below 40", "from 40".
+export const LEVEL_RANGE = Object.fromEntries(
+  IMPACT_LEVELS.map((level, index) => [level.name, level.from === 0 ? `below ${IMPACT_LEVELS[index - 1]?.from}` : `from ${level.from}`]),
+) as Record<Level, string>
+
+// A story of major impact or more is shown open; the others open on request.
+export const opensAtFirst = (level: Level): boolean => LEVEL_CELLS[level] >= LEVEL_CELLS.major
 
 // How many stories reached each level, the highest level first; levels nobody reached are left out.
 export function levelCounts(impacts: number[]): { level: Level; count: number }[] {
@@ -74,6 +85,3 @@ export function weekTop(stories: Story[]): Story[] {
   const chosen = [...strong, ...others.slice(0, Math.max(0, WEEK_TOP.atLeast - strong.length))]
   return chosen.slice(0, WEEK_TOP.atMost)
 }
-
-// The weight of a headline on the font's 200 to 800 axis: 300 at no impact, 800 at full.
-export const headlineWeight = (impact: number): number => Math.round(300 + Math.min(100, Math.max(0, impact)) * 5)

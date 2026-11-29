@@ -1,3 +1,4 @@
+import { Band } from '@/components/Band'
 import { DayView } from '@/components/DayView'
 import { dayPage, latestDay } from '@/lib/data'
 import { RUN_TIME, STALE_AFTER_HOURS } from '@/lib/site'
@@ -10,9 +11,11 @@ export default async function Today() {
   const page = day ? await dayPage(day) : null
   if (!page) {
     return (
-      <main className="page py-12">
-        <h1 className="page-title">No digest yet</h1>
-        <p className="prose-text mt-4 max-w-xl">The first one is written at {RUN_TIME}. It will appear here by itself.</p>
+      <main>
+        <Band>
+          <h1 className="band-title">No digest yet</h1>
+          <p className="band-text">The first one is written at {RUN_TIME}. It will appear here by itself.</p>
+        </Band>
       </main>
     )
   }
