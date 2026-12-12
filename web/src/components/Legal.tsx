@@ -8,7 +8,7 @@ import { Band } from './Band'
 // ids never change once live. The pages are noindex and stay out of the sitemap.
 
 export const EMAIL = 'bossert.dev@gmail.com'
-export const UPDATED = 'Last updated: November 2026'
+export const UPDATED = 'Last updated: December 2026'
 
 export const Mail = () => <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
 
