@@ -59,7 +59,7 @@ export default function Privacy() {
       <h2 id="email">Email</h2>
       <p>
         If you email me, I process your address and message in order to reply (Art. 6 (1) (b) and (f) GDPR) and delete them once they are no longer needed.
-        My mailbox is with Gmail, a service of Google (Google Ireland Limited, Dublin, Ireland); Google is certified under the EU-US Data Privacy Framework.
+        My mailbox is with Proton Mail, a service of Proton AG (Geneva, Switzerland); the European Commission has found that Switzerland ensures an adequate level of data protection.
       </p>
 
       <h2 id="rights">Your rights</h2>

@@ -7,7 +7,7 @@ import { Band } from './Band'
 // are the same. A shared paragraph is changed on all sites in one round; the
 // ids never change once live. The pages are noindex and stay out of the sitemap.
 
-export const EMAIL = 'bossert.dev@gmail.com'
+export const EMAIL = 'lbossert@proton.me'
 export const UPDATED = 'Last updated: December 2026'
 
 export const Mail = () => <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
