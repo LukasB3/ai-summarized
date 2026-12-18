@@ -18,14 +18,12 @@ A daily digest of AI news. Every morning a job reads about fifty sources, merges
 
 ```mermaid
 flowchart LR
-  S[About fifty sources<br/>feeds, pages, APIs] --> C[Collect]
-  C --> T[Triage<br/>Haiku]
+  S[About fifty<br/>sources] --> T[Triage<br/>Haiku]
   T --> K[Cluster<br/>Sonnet]
-  K --> U[Summarise and score<br/>Sonnet]
+  K --> U[Summarise<br/>and score<br/>Sonnet]
   U --> R[Rank]
   R --> B[Briefing<br/>Opus]
-  B --> D[(Postgres)]
-  D --> W[Next.js site]
+  B --> W[Site]
 ```
 
 The job runs on a small server at 06:55 and writes to Postgres on Supabase. The site only reads.
